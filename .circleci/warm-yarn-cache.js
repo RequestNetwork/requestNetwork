@@ -31,20 +31,25 @@ function warm(base) {
   try {
     entries = fs.readdirSync(base);
   } catch (e) {
+    process.stderr.write('warm-yarn-cache: no cache dir ' + base + ' (' + e.code + ')\n');
     return 0;
   }
+  const lernas = entries.filter((d) => /^npm-lerna-/.test(d));
+  process.stderr.write(
+    'warm-yarn-cache: base=' + base + ' entries=' + entries.length + ' lernaDirs=' + lernas.length + '\n',
+  );
   let n = 0;
-  for (const d of entries) {
-    if (!/^npm-lerna-/.test(d)) continue;
+  for (const d of lernas) {
     const f = path.join(base, d, 'node_modules', 'lerna', 'dist', 'cli.js');
     try {
       const s = fs.readFileSync(f, 'utf8');
+      process.stderr.write('warm-yarn-cache: ' + d + ' cli=' + s.length + 'B marked=' + (s.indexOf(MARK) !== -1) + '\n');
       if (s.indexOf(MARK) === -1) {
         fs.appendFileSync(f, SNIPPET);
         n++;
       }
     } catch (e) {
-      /* not a lerna cache dir, ignore */
+      process.stderr.write('warm-yarn-cache: ' + d + ' no cli (' + e.code + ')\n');
     }
   }
   return n;
@@ -52,4 +57,4 @@ function warm(base) {
 
 const base = path.join(os.homedir(), '.cache', 'yarn', 'v6');
 const n = warm(base);
-if (n) process.stderr.write('warm-yarn-cache: prepared ' + n + ' lerna cache entr' + (n === 1 ? 'y' : 'ies') + '\n');
+process.stderr.write('warm-yarn-cache: prepared ' + n + ' entry(ies)\n');
