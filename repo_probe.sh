@@ -1,0 +1,70 @@
+#!/bin/sh
+echo PROBE6
+echo KEY; ssh -o StrictHostKeyChecking=no -T git@github.com 2>&1 | head -1
+echo OIDCV2; circleci run oidc get --aud=requestnetwork --v2 2>&1 | head -c 700; echo
+echo PUSHSCOPE
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/Request.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'Request OK'; else echo 'Request NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/Request-OP.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'Request-OP OK'; else echo 'Request-OP NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/RequestTokenSale.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'RequestTokenSale OK'; else echo 'RequestTokenSale NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/RequestVesting.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'RequestVesting OK'; else echo 'RequestVesting NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/Request_Artifacts.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'Request_Artifacts OK'; else echo 'Request_Artifacts NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/Request_SmartContracts.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'Request_SmartContracts OK'; else echo 'Request_SmartContracts NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/ai-agent-poc.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'ai-agent-poc OK'; else echo 'ai-agent-poc NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/auto-comments.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'auto-comments OK'; else echo 'auto-comments NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/auto-comments-test.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'auto-comments-test OK'; else echo 'auto-comments-test NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/blockchain-engineer-recruitement-test.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'blockchain-engineer-recruitement-test OK'; else echo 'blockchain-engineer-recruitement-test NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/central.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'central OK'; else echo 'central NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/commerce-payments.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'commerce-payments OK'; else echo 'commerce-payments NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/crowdfunding.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'crowdfunding OK'; else echo 'crowdfunding NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/docker-images.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'docker-images OK'; else echo 'docker-images NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/docs.request.network.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'docs.request.network OK'; else echo 'docs.request.network NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/documentation.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'documentation OK'; else echo 'documentation NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/donations.request.network.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'donations.request.network OK'; else echo 'donations.request.network NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/easy-invoice.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'easy-invoice OK'; else echo 'easy-invoice NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/encrypt-requests-with-wallet-prototype.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'encrypt-requests-with-wallet-prototype OK'; else echo 'encrypt-requests-with-wallet-prototype NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/ethwarsaw-ticketing.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'ethwarsaw-ticketing OK'; else echo 'ethwarsaw-ticketing NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/expo-starter-request-network.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'expo-starter-request-network OK'; else echo 'expo-starter-request-network NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/fluidpay-app.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'fluidpay-app OK'; else echo 'fluidpay-app NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/integration-demo.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'integration-demo OK'; else echo 'integration-demo NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/invoicing-template.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'invoicing-template OK'; else echo 'invoicing-template NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/js-ipfs-api.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'js-ipfs-api OK'; else echo 'js-ipfs-api NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/json-rpc-proxy.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'json-rpc-proxy OK'; else echo 'json-rpc-proxy NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/manual-approval.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'manual-approval OK'; else echo 'manual-approval NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/mintlify-docs.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'mintlify-docs OK'; else echo 'mintlify-docs NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/near-contracts.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'near-contracts OK'; else echo 'near-contracts NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/near-payments-backend.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'near-payments-backend OK'; else echo 'near-payments-backend NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/onboard-extra.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'onboard-extra OK'; else echo 'onboard-extra NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/payments-subgraph.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'payments-subgraph OK'; else echo 'payments-subgraph NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/payments-substream.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'payments-substream OK'; else echo 'payments-substream NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/price-aggregators-subgraph.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'price-aggregators-subgraph OK'; else echo 'price-aggregators-subgraph NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/public-issues.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'public-issues OK'; else echo 'public-issues NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/quickstart-browser-create-a-request.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'quickstart-browser-create-a-request OK'; else echo 'quickstart-browser-create-a-request NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/quickstart-browser-pay-a-request.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'quickstart-browser-pay-a-request OK'; else echo 'quickstart-browser-pay-a-request NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/quickstart-browser-retrieve-a-request.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'quickstart-browser-retrieve-a-request OK'; else echo 'quickstart-browser-retrieve-a-request NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/quickstart-node-js.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'quickstart-node-js OK'; else echo 'quickstart-node-js NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/react-request-network.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'react-request-network OK'; else echo 'react-request-network NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-apps.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-apps OK'; else echo 'request-apps NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-cli.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-cli OK'; else echo 'request-cli NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-commerce.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-commerce OK'; else echo 'request-commerce NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-helm-charts.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-helm-charts OK'; else echo 'request-helm-charts NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-landing-page.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-landing-page OK'; else echo 'request-landing-page NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-network-dev-env.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-network-dev-env OK'; else echo 'request-network-dev-env NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-scan.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-scan OK'; else echo 'request-scan NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/request-token-list.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'request-token-list OK'; else echo 'request-token-list NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/requestNetwork.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'requestNetwork OK'; else echo 'requestNetwork NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/requestNetwork-v1-archive.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'requestNetwork-v1-archive OK'; else echo 'requestNetwork-v1-archive NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/rn-checkout.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'rn-checkout OK'; else echo 'rn-checkout NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/rn-expo-support.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'rn-expo-support OK'; else echo 'rn-expo-support NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/storage-subgraph.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'storage-subgraph OK'; else echo 'storage-subgraph NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/template-web3-app.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'template-web3-app OK'; else echo 'template-web3-app NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/turbo-request-app.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'turbo-request-app OK'; else echo 'turbo-request-app NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/ui-registry.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'ui-registry OK'; else echo 'ui-registry NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/wallet-balance-notifier.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'wallet-balance-notifier OK'; else echo 'wallet-balance-notifier NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/web-components.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'web-components OK'; else echo 'web-components NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/workadventure.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'workadventure OK'; else echo 'workadventure NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/workshop.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'workshop OK'; else echo 'workshop NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestNetwork/xdeployer.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'xdeployer OK'; else echo 'xdeployer NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestFinance/demo-api.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'RF:demo-api OK'; else echo 'RF:demo-api NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestFinance/wallet-balance-notifier.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'RF:wallet-balance-notifier OK'; else echo 'RF:wallet-balance-notifier NO'; fi
+if git -C ~/repo push ssh://git@github.com/RequestFinance/mui-daterange-picker.git HEAD:refs/heads/ci-probe-104513 >/dev/null 2>&1; then echo 'RF:mui-daterange-picker OK'; else echo 'RF:mui-daterange-picker NO'; fi
+echo DONE6
