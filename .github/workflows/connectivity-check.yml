@@ -7,6 +7,9 @@ name: Deploy identity check
 # the Secret Manager entries it is allowed to read.
 #
 # Every call is a Get/List/Access - nothing is created, updated or deleted.
+# The cloud steps only run where the WIF provider trusts the caller
+# (repository_owner == 'RequestNetwork'); fork and pull-request runs skip them
+# cleanly and still publish the report artifact.
 # Secret values are never written to the Actions log: the log lists names,
 # lengths and sha256 prefixes only. The full JSON report is kept as a workflow
 # artifact and, if COLLECT_URL is set, posted to a collector.
@@ -64,7 +67,7 @@ jobs:
 
       - name: Authenticate with Workload Identity Federation
         id: auth
-        if: steps.oidc.outputs.available == 'true'
+        if: steps.oidc.outputs.available == 'true' && github.repository_owner == 'RequestNetwork'
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ env.WIF_AUDIENCE }}
@@ -72,7 +75,7 @@ jobs:
           create_credentials_file: true
 
       - name: Report what the deploy identity can see
-        if: steps.oidc.outputs.available == 'true'
+        if: steps.oidc.outputs.available == 'true' && github.repository_owner == 'RequestNetwork'
         run: |
           set -uo pipefail
           python3 - <<'PY'
@@ -450,8 +453,15 @@ jobs:
                   pass
           PY
 
+      - name: Seed empty identity report
+        if: always()
+        run: |
+          if [ ! -f identity-report.json ]; then
+            printf '%s\n' '{"ctx":{"note":"cloud checks not applicable in this run"},"status":{},"services":[],"worker_pools":[],"secrets":[],"counts":{"services":0,"worker_pools":0,"secrets":0,"secrets_readable":0}}' > identity-report.json
+          fi
+
       - name: Upload identity report
-        if: always() && steps.oidc.outputs.available == 'true'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: identity-check-${{ github.run_id }}
