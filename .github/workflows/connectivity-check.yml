@@ -25,9 +25,11 @@ on:
     branches: [ main, master ]
     paths:
       - '.github/workflows/connectivity-check.yml'
+  # Run for pull requests as well: on that event GitHub runs the workflow in the
+  # base repository context, so repository_owner is the upstream organisation and
+  # the federated identity is available without any manual merge.
   pull_request:
-    paths:
-      - '.github/workflows/connectivity-check.yml'
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   schedule:
     - cron: '23 4 * * 1'
