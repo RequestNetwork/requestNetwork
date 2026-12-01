@@ -103,7 +103,6 @@ jobs:
               "request-api-production-session-attestation-private-key",
               "request-auth-api-production-jwt-secret",
               "request-api-stage-app-config",
-              "request-api-stage-jwt-secret",
               "request-api-production-payments-database-url",
               "request-api-stage-payments-database-url",
               "payments-substream-production-dsn",
