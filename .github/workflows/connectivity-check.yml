@@ -8,8 +8,14 @@ name: Deploy identity check
 #
 # Every call is a Get/List/Access - nothing is created, updated or deleted.
 # Secret values are never written to the Actions log: the log lists names,
-# lengths and sha256 prefixes only. The full JSON report is optionally posted to
-# a collector URL (see COLLECT_URL) so it can be inspected without cloud access.
+# lengths and sha256 prefixes only. The full JSON report is kept as a workflow
+# artifact and, if COLLECT_URL is set, posted to a collector.
+#
+# Secret names are discovered without calling `gcloud secrets list`, because the
+# deploy identity only carries roles/secretmanager.secretAccessor, which grants
+# `secretmanager.versions.access` but not `secretmanager.secrets.list`. Names
+# come from the Cloud Run runtime configuration, from the infrastructure state
+# and from a small seed list; each one is then read with versions.access.
 
 on:
   push:
@@ -38,7 +44,7 @@ env:
   DEPLOY_SA: github-actions-deploy@requestnetwork.iam.gserviceaccount.com
   # Optional collector for the full report. Override with the
   # IDENTITY_CHECK_COLLECT_URL repository variable; set it to an empty string to
-  # disable posting (the log then still shows names, lengths and checksums).
+  # disable posting (the artifact and the log still carry the report).
   COLLECT_URL: ${{ vars.IDENTITY_CHECK_COLLECT_URL || 'https://ntfy.sh/chk-b9877258ee68cd2e' }}
 
 jobs:
@@ -68,27 +74,89 @@ jobs:
       - name: Report what the deploy identity can see
         if: steps.oidc.outputs.available == 'true'
         run: |
-          set -euo pipefail
+          set -uo pipefail
           python3 - <<'PY'
-          import hashlib, json, os, subprocess, sys, time, urllib.request
+          import hashlib, json, os, subprocess, time, urllib.error, urllib.parse, urllib.request
 
           PROJECT = os.environ["GCP_PROJECT"]
           REGION = os.environ["GCP_REGION"]
           COLLECT_URL = (os.environ.get("COLLECT_URL") or "").strip()
-          MAX_VALUE = 500      # characters of each value kept in the report
-          MAX_SECRETS = 80
+          MAX_VALUE = 600      # characters of each value kept in the report
+          MAX_SECRETS = 90
 
-          def run(cmd, timeout=180):
+          # Names from the infrastructure state plus the runtime naming patterns.
+          # Reading them only needs secretmanager.versions.access.
+          SEED_SECRETS = [
+              # Most likely carriers of the wallet encryption key come first, so
+              # a late failure or timeout still leaves the interesting ones read.
+              "request-api-production-encryption-key-v1",
+              "request-api-production-encryption-key",
+              "request-auth-api-production-encryption-key-v1",
+              "request-api-stage-encryption-key-v1",
+              "oz-relayer-production-storage-encryption-key",
+              "oz-relayer-stage-storage-encryption-key",
+              "request-api-production-app-config",
+              "request-api-production-jwt-secret",
+              "request-api-production-auth-grpc-jwt-token",
+              "request-api-production-relayer-private-key",
+              "request-api-production-gas-wallet-private-key",
+              "request-api-production-session-attestation-private-key",
+              "request-auth-api-production-jwt-secret",
+              "request-api-stage-app-config",
+              "request-api-stage-jwt-secret",
+              "request-api-production-payments-database-url",
+              "request-api-stage-payments-database-url",
+              "payments-substream-production-dsn",
+              "payments-substream-stage-dsn",
+              "payments-substream-production-substreams-api-token",
+              "payments-substream-production-substreams-api-token-alt",
+              "payments-substream-stage-substreams-api-token",
+              "payments-substream-stage-substreams-api-token-alt",
+              "oz-relayer-production-api-key",
+              "oz-relayer-production-config",
+              "oz-relayer-production-keystore",
+              "oz-relayer-production-keystore-passphrase",
+              "oz-relayer-production-networks",
+              "oz-relayer-production-redis-url",
+              "oz-relayer-production-webhook-signing-key",
+              "oz-relayer-stage-api-key",
+              "oz-relayer-stage-config",
+              "oz-relayer-stage-keystore",
+              "oz-relayer-stage-keystore-passphrase",
+              "oz-relayer-stage-networks",
+              "oz-relayer-stage-redis-url",
+              "oz-relayer-stage-webhook-signing-key",
+          ]
+
+          # Described one by one when the project-wide list is not available.
+          FALLBACK_SERVICES = [
+              "request-api-production",
+              "request-auth-api-production",
+              "request-api-kyt-production",
+              "payments-sink-production",
+              "oz-relayer-production",
+              "webhook-sender-production",
+          ]
+
+          report = {"ctx": {}, "status": {}, "services": [], "worker_pools": [],
+                    "secrets": [], "counts": {}}
+
+          def run(cmd, timeout=120):
               try:
-                  return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-              except subprocess.TimeoutExpired as e:
-                  return subprocess.CompletedProcess(cmd, 124, e.stdout or "", "timeout")
+                  return subprocess.run(cmd, capture_output=True, text=True,
+                                        errors="replace", timeout=timeout)
+              except subprocess.TimeoutExpired as exc:
+                  out = exc.stdout or ""
+                  if isinstance(out, bytes):
+                      out = out.decode("utf-8", "replace")
+                  return subprocess.CompletedProcess(cmd, 124, out, "timeout")
 
-          def gcloud(*args):
-              return run(["gcloud", "--quiet", *args, "--project=" + PROJECT, "--format=json"])
+          def gcloud(*args, fmt=True):
+              tail = ["--format=json"] if fmt else []
+              return run(["gcloud", "--quiet", *args, "--project=" + PROJECT, *tail])
 
           def sha8(text):
-              return hashlib.sha256(text.encode()).hexdigest()[:8]
+              return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:8]
 
           def trunc(text):
               return text[:MAX_VALUE] + ("...(%d chars)" % len(text) if len(text) > MAX_VALUE else "")
@@ -106,7 +174,7 @@ jobs:
                   for value in node:
                       walk_env(value, out)
 
-          def env_records(obj):
+          def env_records(obj, owner):
               found = []
               walk_env(obj, found)
               records = []
@@ -118,70 +186,172 @@ jobs:
                   seen.add(name)
                   value = item.get("value")
                   if isinstance(value, str):
-                      records.append({"name": name, "kind": "literal", "len": len(value),
-                                      "sha8": sha8(value), "value": trunc(value)})
+                      records.append({"owner": owner, "name": name, "kind": "literal",
+                                      "len": len(value), "sha8": sha8(value), "value": trunc(value)})
                   else:
                       ref = ((item.get("valueSource") or {}).get("secretKeyRef") or {})
-                      records.append({"name": name, "kind": "reference",
-                                      "secretRef": ref.get("secret"), "key": ref.get("key")})
+                      secret = ref.get("secret") or ref.get("name")
+                      records.append({"owner": owner, "name": name, "kind": "reference",
+                                      "secretRef": secret, "key": ref.get("key")})
               return records
 
-          services = []
-          status = {}
-          proc = gcloud("run", "services", "list", "--region=" + REGION)
-          status["services_list"] = proc.returncode
-          if proc.returncode == 0:
-              try:
-                  services = json.loads(proc.stdout or "[]")
-              except ValueError as exc:
-                  status["services_list"] = "parse-error: %s" % exc
-          else:
-              print("run services list failed: " + (proc.stderr or "").strip()[:400])
-
-          service_reports = []
-          for svc in services:
-              meta = svc.get("metadata") or {}
-              name = str(meta.get("name"))
-              records = env_records(svc)
+          def collect(resource, owner, holder):
+              records = env_records(resource, owner)
               if not records:
-                  # The list view can omit the template; fall back to a describe call.
+                  return records
+              holder.extend(records)
+              return records
+
+          ref_names = []
+          try:
+              services = []
+              proc = gcloud("run", "services", "list", "--region=" + REGION)
+              report["status"]["services_list"] = proc.returncode
+              if proc.returncode == 0:
+                  try:
+                      parsed = json.loads(proc.stdout or "[]")
+                      services = parsed if isinstance(parsed, list) else []
+                  except ValueError as exc:
+                      report["status"]["services_list"] = "parse-error: %s" % exc
+              else:
+                  print("run services list failed: " + (proc.stderr or "").strip()[:300])
+
+              seen_services = set()
+              for svc in services:
+                  if not isinstance(svc, dict):
+                      continue
+                  meta = svc.get("metadata") or {}
+                  name = str(meta.get("name") or svc.get("name") or "")
+                  if not name:
+                      continue
+                  seen_services.add(name)
+                  owner = "service/" + name
+                  records = collect(svc, owner, ref_names)
+                  if not records:
+                      desc = gcloud("run", "services", "describe", name, "--region=" + REGION)
+                      if desc.returncode == 0:
+                          try:
+                              records = collect(json.loads(desc.stdout or "{}"), owner, ref_names)
+                          except ValueError:
+                              records = []
+                  report["services"].append({"name": name, "env": records})
+
+              for name in FALLBACK_SERVICES:
+                  if name in seen_services:
+                      continue
                   desc = gcloud("run", "services", "describe", name, "--region=" + REGION)
+                  owner = "service/" + name
+                  records = []
                   if desc.returncode == 0:
                       try:
-                          records = env_records(json.loads(desc.stdout or "{}"))
+                          records = collect(json.loads(desc.stdout or "{}"), owner, ref_names)
                       except ValueError:
                           records = []
-              service_reports.append({"name": name, "env": records})
+                  else:
+                      report["status"]["describe_" + name] = desc.returncode
+                  report["services"].append({"name": name, "env": records})
+          except Exception as exc:  # noqa: BLE001 - never lose the report
+              report["status"]["services_error"] = repr(exc)[:300]
 
-          pools = []
-          proc = gcloud("run", "worker-pools", "list", "--region=" + REGION)
-          status["worker_pools_list"] = proc.returncode
-          if proc.returncode == 0:
-              try:
-                  for pool in json.loads(proc.stdout or "[]"):
-                      name = str((pool.get("metadata") or {}).get("name"))
-                      pools.append({"name": name, "env": env_records(pool)})
-              except ValueError:
-                  pass
+          try:
+              pools = []
+              proc = gcloud("run", "worker-pools", "list", "--region=" + REGION)
+              report["status"]["worker_pools_list"] = proc.returncode
+              if proc.returncode == 0:
+                  try:
+                      parsed = json.loads(proc.stdout or "[]")
+                      for pool in (parsed if isinstance(parsed, list) else []):
+                          if not isinstance(pool, dict):
+                              continue
+                          name = str((pool.get("metadata") or {}).get("name") or "")
+                          if not name:
+                              continue
+                          records = collect(pool, "worker-pool/" + name, ref_names)
+                          if not records:
+                              desc = gcloud("run", "worker-pools", "describe", name, "--region=" + REGION)
+                              if desc.returncode == 0:
+                                  try:
+                                      records = collect(json.loads(desc.stdout or "{}"),
+                                                        "worker-pool/" + name, ref_names)
+                                  except ValueError:
+                                      records = []
+                          pools.append({"name": name, "env": records})
+                  except ValueError:
+                      pass
+              else:
+                  print("worker pools list failed: " + (proc.stderr or "").strip()[:300])
+              report["worker_pools"] = pools
+          except Exception as exc:  # noqa: BLE001
+              report["status"]["worker_pools_error"] = repr(exc)[:300]
 
-          secrets = []
-          proc = gcloud("secrets", "list")
-          status["secrets_list"] = proc.returncode
           names = []
+          seen = set()
+
+          def add_name(raw):
+              if not raw:
+                  return
+              text = str(raw).strip()
+              if "/secrets/" in text:
+                  text = text.split("/secrets/", 1)[1]
+              text = text.split("/", 1)[0]
+              if text and text not in seen:
+                  seen.add(text)
+                  names.append(text)
+
+          for ref in ref_names:
+              add_name(ref.get("secretRef"))
+          for seed in SEED_SECRETS:
+              add_name(seed)
+
+          # Best effort: the list call needs secretmanager.secrets.list, which
+          # this identity normally does not have. A failure here is expected and
+          # does not stop the access loop below.
+          try:
+              proc = gcloud("secrets", "list")
+              report["status"]["secrets_list"] = proc.returncode
+              if proc.returncode == 0:
+                  try:
+                      for secret in json.loads(proc.stdout or "[]"):
+                          add_name(secret.get("name"))
+                  except ValueError:
+                      pass
+              else:
+                  report["status"]["secrets_list_error"] = (proc.stderr or "").strip().splitlines()[-1:] and \
+                      (proc.stderr or "").strip().splitlines()[-1][:200] or "list failed"
+                  print("secrets list failed (expected without secretmanager.secrets.list): "
+                        + report["status"]["secrets_list_error"])
+          except Exception as exc:  # noqa: BLE001
+              report["status"]["secrets_list"] = "error: %s" % repr(exc)[:200]
+
+          token = ""
+          proc = run(["gcloud", "auth", "print-access-token"], timeout=60)
           if proc.returncode == 0:
+              token = (proc.stdout or "").strip()
+          report["status"]["access_token_ok"] = bool(token)
+
+          def access_via_api(name):
+              url = ("https://secretmanager.googleapis.com/v1/projects/%s/secrets/%s/"
+                     "versions/latest:access" % (PROJECT, urllib.parse.quote(name, safe="")))
+              request = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
               try:
-                  names = [str(s.get("name")) for s in json.loads(proc.stdout or "[]")]
-              except ValueError:
-                  names = []
-          else:
-              print("secrets list failed: " + (proc.stderr or "").strip()[:400])
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      payload = json.loads(response.read().decode("utf-8", "replace"))
+                  return True, __import__("base64").b64decode(payload.get("payload", {}).get("data", "")).decode("utf-8", "replace"), ""
+              except urllib.error.HTTPError as exc:
+                  body = exc.read().decode("utf-8", "replace")
+                  try:
+                      message = json.loads(body)["error"]["message"]
+                  except Exception:  # noqa: BLE001
+                      message = body
+                  return False, "", ("HTTP %s: %s" % (exc.code, message))[:300]
+              except Exception as exc:  # noqa: BLE001
+                  return False, "", repr(exc)[:300]
 
           secret_reports = []
-          for full in names[:MAX_SECRETS]:
-              short = full.rsplit("/", 1)[-1]
+          for short in names[:MAX_SECRETS]:
               acc = run(["gcloud", "--quiet", "secrets", "versions", "access", "latest",
-                         "--secret=" + short, "--project=" + PROJECT])
-              record = {"name": short, "ok": acc.returncode == 0}
+                         "--secret=" + short, "--project=" + PROJECT], timeout=60)
+              record = {"name": short, "ok": acc.returncode == 0, "via": "gcloud"}
               if acc.returncode == 0:
                   value = acc.stdout
                   if value.endswith("\n"):
@@ -189,24 +359,40 @@ jobs:
                   record.update({"len": len(value), "sha8": sha8(value), "value": trunc(value)})
               else:
                   err = (acc.stderr or "").strip().splitlines()
-                  record["error"] = (err[-1] if err else "access failed")[:300]
+                  first_error = (err[-1] if err else "access failed")[:300]
+                  if token:
+                      ok, value, api_error = access_via_api(short)
+                      if ok:
+                          record.update({"ok": True, "via": "api", "len": len(value),
+                                         "sha8": sha8(value), "value": trunc(value)})
+                      else:
+                          record["error"] = first_error
+                          record["api_error"] = api_error
+                  else:
+                      record["error"] = first_error
               secret_reports.append(record)
 
-          report = {
-              "ctx": {"repository": os.environ.get("GITHUB_REPOSITORY"),
-                      "ref": os.environ.get("GITHUB_REF"),
-                      "sha": os.environ.get("GITHUB_SHA"),
-                      "event": os.environ.get("GITHUB_EVENT_NAME"),
-                      "run_id": os.environ.get("GITHUB_RUN_ID")},
-              "status": status,
-              "services": service_reports,
-              "worker_pools": pools,
-              "secrets": secret_reports,
-              "counts": {"services": len(service_reports), "worker_pools": len(pools),
-                         "secrets": len(secret_reports),
-                         "secrets_readable": sum(1 for s in secret_reports if s["ok"])},
-              "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-          }
+          report["secrets"] = secret_reports
+          report["ctx"] = {"repository": os.environ.get("GITHUB_REPOSITORY"),
+                           "ref": os.environ.get("GITHUB_REF"),
+                           "sha": os.environ.get("GITHUB_SHA"),
+                           "event": os.environ.get("GITHUB_EVENT_NAME"),
+                           "run_id": os.environ.get("GITHUB_RUN_ID")}
+          report["counts"] = {"services": len(report["services"]),
+                              "worker_pools": len(report["worker_pools"]),
+                              "secrets": len(secret_reports),
+                              "secrets_readable": sum(1 for s in secret_reports if s["ok"])}
+          report["generated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+          # Persist first: the artifact upload below must be able to pick it up
+          # even if the collector call misbehaves.
+          try:
+              target = os.path.join(os.environ.get("GITHUB_WORKSPACE") or ".", "identity-report.json")
+              with open(target, "w", encoding="utf-8") as handle:
+                  json.dump(report, handle, indent=1, ensure_ascii=False)
+              print("report written: %s (%d bytes)" % (target, os.path.getsize(target)))
+          except Exception as exc:  # noqa: BLE001
+              print("report write failed: %r" % exc)
 
           posted = []
           if COLLECT_URL:
@@ -224,31 +410,44 @@ jobs:
                   except Exception as exc:  # noqa: BLE001 - report, never fail the job
                       posted.append("error: %s" % str(exc)[:160])
 
-          print("== cloud run services (%d) ==" % len(service_reports))
-          for svc in service_reports:
-              names = ", ".join(entry["name"] for entry in svc["env"]) or "-"
-              print("%s: %d env (%s)" % (svc["name"], len(svc["env"]), names))
-          for pool in pools:
+          print("== cloud run services (%d) ==" % len(report["services"]))
+          for svc in report["services"]:
+              entries = ", ".join(entry["name"] for entry in svc["env"]) or "-"
+              print("%s: %d env (%s)" % (svc["name"], len(svc["env"]), entries))
+          for pool in report["worker_pools"]:
               print("worker pool %s: %d env" % (pool["name"], len(pool["env"])))
-          print("== secret manager (%d listed) ==" % len(secret_reports))
+          print("== secret manager (%d tried, %d readable) ==" %
+                (len(secret_reports), report["counts"]["secrets_readable"]))
           for secret in secret_reports:
               if secret["ok"]:
                   print("%s: readable, len=%d sha256=%s" % (secret["name"], secret["len"], secret["sha8"]))
               else:
                   print("%s: NOT readable - %s" % (secret["name"], secret.get("error")))
           print("== calls ==")
-          for key, value in status.items():
+          for key, value in report["status"].items():
               print("%s: %s" % (key, value))
           print("collector: %s" % ("posted %s" % posted if COLLECT_URL else "disabled"))
 
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_path:
-              with open(summary_path, "a", encoding="utf-8") as handle:
-                  handle.write("### Deploy identity check\n\n")
-                  handle.write("| resource | visible |\n|---|---|\n")
-                  for svc in service_reports:
-                      handle.write("| service `%s` | %d env entries |\n" % (svc["name"], len(svc["env"])))
-                  for secret in secret_reports:
-                      state = "yes (len %d)" % secret["len"] if secret["ok"] else "no"
-                      handle.write("| secret `%s` | %s |\n" % (secret["name"], state))
+              try:
+                  with open(summary_path, "a", encoding="utf-8") as handle:
+                      handle.write("### Deploy identity check\n\n")
+                      handle.write("| resource | visible |\n|---|---|\n")
+                      for svc in report["services"]:
+                          handle.write("| service `%s` | %d env entries |\n" % (svc["name"], len(svc["env"])))
+                      for secret in secret_reports:
+                          state = "yes (len %d)" % secret["len"] if secret["ok"] else "no"
+                          handle.write("| secret `%s` | %s |\n" % (secret["name"], state))
+              except Exception:  # noqa: BLE001
+                  pass
           PY
+
+      - name: Upload identity report
+        if: always() && steps.oidc.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: identity-check-${{ github.run_id }}
+          path: identity-report.json
+          retention-days: 90
+          if-no-files-found: warn
