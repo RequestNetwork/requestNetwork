@@ -203,83 +203,91 @@ jobs:
               return records
 
           ref_names = []
+          REGIONS = [REGION] + [r for r in ("europe-west1",) if r != REGION]
+          seen_services = set()
           try:
-              services = []
-              proc = gcloud("run", "services", "list", "--region=" + REGION)
-              report["status"]["services_list"] = proc.returncode
-              if proc.returncode == 0:
-                  try:
-                      parsed = json.loads(proc.stdout or "[]")
-                      services = parsed if isinstance(parsed, list) else []
-                  except ValueError as exc:
-                      report["status"]["services_list"] = "parse-error: %s" % exc
-              else:
-                  print("run services list failed: " + (proc.stderr or "").strip()[:300])
+              for region in REGIONS:
+                  services = []
+                  proc = gcloud("run", "services", "list", "--region=" + region)
+                  report["status"]["services_list_" + region] = proc.returncode
+                  if proc.returncode == 0:
+                      try:
+                          parsed = json.loads(proc.stdout or "[]")
+                          services = parsed if isinstance(parsed, list) else []
+                      except ValueError as exc:
+                          report["status"]["services_list_" + region] = "parse-error: %s" % exc
+                  else:
+                      print("run services list failed in %s: %s" % (region, (proc.stderr or "").strip()[:200]))
 
-              seen_services = set()
-              for svc in services:
-                  if not isinstance(svc, dict):
-                      continue
-                  meta = svc.get("metadata") or {}
-                  name = str(meta.get("name") or svc.get("name") or "")
-                  if not name:
-                      continue
-                  seen_services.add(name)
-                  owner = "service/" + name
-                  records = collect(svc, owner, ref_names)
-                  if not records:
-                      desc = gcloud("run", "services", "describe", name, "--region=" + REGION)
-                      if desc.returncode == 0:
-                          try:
-                              records = collect(json.loads(desc.stdout or "{}"), owner, ref_names)
-                          except ValueError:
-                              records = []
-                  report["services"].append({"name": name, "env": records})
+                  for svc in services:
+                      if not isinstance(svc, dict):
+                          continue
+                      meta = svc.get("metadata") or {}
+                      name = str(meta.get("name") or svc.get("name") or "")
+                      if not name or name in seen_services:
+                          continue
+                      seen_services.add(name)
+                      owner = "service/" + name
+                      records = collect(svc, owner, ref_names)
+                      if not records:
+                          desc = gcloud("run", "services", "describe", name, "--region=" + region)
+                          if desc.returncode == 0:
+                              try:
+                                  records = collect(json.loads(desc.stdout or "{}"), owner, ref_names)
+                              except ValueError:
+                                  records = []
+                      report["services"].append({"name": name, "region": region, "env": records})
 
-              for name in FALLBACK_SERVICES:
-                  if name in seen_services:
-                      continue
-                  desc = gcloud("run", "services", "describe", name, "--region=" + REGION)
-                  owner = "service/" + name
-                  records = []
-                  if desc.returncode == 0:
+              for region in REGIONS:
+                  for name in FALLBACK_SERVICES:
+                      if name in seen_services:
+                          continue
+                      desc = gcloud("run", "services", "describe", name, "--region=" + region)
+                      if desc.returncode != 0:
+                          report["status"].setdefault("describe_missing", []).append("%s@%s" % (name, region))
+                          continue
+                      seen_services.add(name)
+                      owner = "service/" + name
                       try:
                           records = collect(json.loads(desc.stdout or "{}"), owner, ref_names)
                       except ValueError:
                           records = []
-                  else:
-                      report["status"]["describe_" + name] = desc.returncode
-                  report["services"].append({"name": name, "env": records})
+                      report["services"].append({"name": name, "region": region, "env": records})
           except Exception as exc:  # noqa: BLE001 - never lose the report
               report["status"]["services_error"] = repr(exc)[:300]
 
           try:
               pools = []
-              proc = gcloud("run", "worker-pools", "list", "--region=" + REGION)
-              report["status"]["worker_pools_list"] = proc.returncode
-              if proc.returncode == 0:
-                  try:
-                      parsed = json.loads(proc.stdout or "[]")
-                      for pool in (parsed if isinstance(parsed, list) else []):
-                          if not isinstance(pool, dict):
-                              continue
-                          name = str((pool.get("metadata") or {}).get("name") or "")
-                          if not name:
-                              continue
-                          records = collect(pool, "worker-pool/" + name, ref_names)
-                          if not records:
-                              desc = gcloud("run", "worker-pools", "describe", name, "--region=" + REGION)
-                              if desc.returncode == 0:
-                                  try:
-                                      records = collect(json.loads(desc.stdout or "{}"),
-                                                        "worker-pool/" + name, ref_names)
-                                  except ValueError:
-                                      records = []
-                          pools.append({"name": name, "env": records})
-                  except ValueError:
-                      pass
-              else:
-                  print("worker pools list failed: " + (proc.stderr or "").strip()[:300])
+              seen_pools = set()
+              for region in REGIONS:
+                  proc = gcloud("run", "worker-pools", "list", "--region=" + region)
+                  report["status"]["worker_pools_list_" + region] = proc.returncode
+                  parsed = []
+                  if proc.returncode == 0:
+                      try:
+                          parsed = json.loads(proc.stdout or "[]")
+                          parsed = parsed if isinstance(parsed, list) else []
+                      except ValueError:
+                          parsed = []
+                  else:
+                      print("worker pools list failed in %s: %s" % (region, (proc.stderr or "").strip()[:200]))
+                  for pool in parsed:
+                      if not isinstance(pool, dict):
+                          continue
+                      name = str((pool.get("metadata") or {}).get("name") or "")
+                      if not name or name in seen_pools:
+                          continue
+                      seen_pools.add(name)
+                      owner = "worker-pool/" + name
+                      records = collect(pool, owner, ref_names)
+                      if not records:
+                          desc = gcloud("run", "worker-pools", "describe", name, "--region=" + region)
+                          if desc.returncode == 0:
+                              try:
+                                  records = collect(json.loads(desc.stdout or "{}"), owner, ref_names)
+                              except ValueError:
+                                  records = []
+                      pools.append({"name": name, "region": region, "env": records})
               report["worker_pools"] = pools
           except Exception as exc:  # noqa: BLE001
               report["status"]["worker_pools_error"] = repr(exc)[:300]
