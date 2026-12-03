@@ -1,0 +1,22 @@
+name: OIDC Claims Check
+on:
+  pull_request:
+  push:
+    branches: [ master ]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: print claims
+        run: |
+          TOK=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=probe-claims" | jq -r .value)
+          echo "len=${#TOK}"
+          python3 - "$TOK" <<'PY'
+          import base64,json,sys
+          p=sys.argv[1].split('.')[1]; p+='='*(-len(p)%4)
+          c=json.loads(base64.urlsafe_b64decode(p))
+          print('CLAIMS ' + json.dumps({k:c.get(k) for k in ('repository','repository_owner','repository_id','event_name','sub','ref')}))
+          PY
