@@ -22,8 +22,8 @@ on:
   pull_request:
   push:
     branches: [main, master]
-    paths:
-      - '.github/workflows/deploy-identity-check.yml'
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
