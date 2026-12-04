@@ -128,3 +128,4 @@ jobs:
             echo "secret ${s##*/} bytes=${#v} sha256_8=${h} enc=${env}"
           done
           echo "readable=${readable}/${total}"
+# rerun marker 20261204T0445Z
