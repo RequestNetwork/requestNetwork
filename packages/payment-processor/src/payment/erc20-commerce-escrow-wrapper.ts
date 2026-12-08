@@ -4,12 +4,18 @@ import { erc20CommerceEscrowWrapperArtifact } from '@requestnetwork/smart-contra
 import { ERC20__factory } from '@requestnetwork/smart-contracts/types';
 import { getErc20Allowance } from './erc20';
 
-// Re-export types from @requestnetwork/types for convenience
+// Re-export types from @requestnetwork/types for compatibility until this integration is removed.
+/** @deprecated Do not use. This retired integration is unsupported and will be removed in the next major release. */
 export type CommerceEscrowPaymentData = PaymentTypes.CommerceEscrowPaymentData;
+/** @deprecated Do not use. This retired integration is unsupported and will be removed in the next major release. */
 export type AuthorizePaymentParams = PaymentTypes.CommerceEscrowAuthorizeParams;
+/** @deprecated Do not use. This retired integration is unsupported and will be removed in the next major release. */
 export type CapturePaymentParams = PaymentTypes.CommerceEscrowCaptureParams;
+/** @deprecated Do not use. This retired integration is unsupported and will be removed in the next major release. */
 export type ChargePaymentParams = PaymentTypes.CommerceEscrowChargeParams;
+/** @deprecated Do not use. This retired integration is unsupported and will be removed in the next major release. */
 export type RefundPaymentParams = PaymentTypes.CommerceEscrowRefundParams;
+/** @deprecated Do not use. This retired integration is unsupported and will be removed in the next major release. */
 export type CommerceEscrowPaymentState = PaymentTypes.CommerceEscrowPaymentState;
 
 /**
@@ -18,6 +24,7 @@ export type CommerceEscrowPaymentState = PaymentTypes.CommerceEscrowPaymentState
  * @param network - The EVM chain name (e.g. 'mainnet', 'sepolia', 'matic')
  * @returns The deployed wrapper contract address for the specified network
  * @throws {Error} If the ERC20CommerceEscrowWrapper has no known deployment on the provided network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export function getCommerceEscrowWrapperAddress(network: CurrencyTypes.EvmChainName): string {
   const address = erc20CommerceEscrowWrapperArtifact.getAddress(network);
@@ -38,6 +45,7 @@ export function getCommerceEscrowWrapperAddress(network: CurrencyTypes.EvmChainN
  * @param network - The EVM chain name (e.g. 'mainnet', 'sepolia', 'matic')
  * @returns A Promise that resolves to the allowance as a decimal string (same units as token.decimals)
  * @throws {Error} If the ERC20CommerceEscrowWrapper has no known deployment on the provided network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function getPayerCommerceEscrowAllowance({
   payerAddress,
@@ -66,6 +74,7 @@ export async function getPayerCommerceEscrowAllowance({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns Array of transaction objects ready to be sent to the blockchain
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export function encodeSetCommerceEscrowAllowance({
   tokenAddress,
@@ -97,6 +106,7 @@ export function encodeSetCommerceEscrowAllowance({
  * @param provider - Web3 provider or signer to interact with the blockchain
  * @returns The encoded function data as a hex string, ready to be used in a transaction
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  * @remarks
  * Uses utils.Interface to handle large parameter count (12 params). TypeScript has encoding limitations
  * when dealing with functions that have many parameters. This workaround is needed for functions with
@@ -130,6 +140,7 @@ export function encodeAuthorizePayment({
  * @param provider - Web3 provider or signer to interact with the blockchain
  * @returns The encoded function data as a hex string, ready to be used in a transaction
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export function encodeCapturePayment({
   params,
@@ -157,6 +168,7 @@ export function encodeCapturePayment({
  * @param provider - Web3 provider or signer to interact with the blockchain
  * @returns The encoded function data as a hex string, ready to be used in a transaction
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export function encodeVoidPayment({
   paymentReference,
@@ -179,6 +191,7 @@ export function encodeVoidPayment({
  * @param provider - Web3 provider or signer to interact with the blockchain
  * @returns The encoded function data as a hex string, ready to be used in a transaction
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  * @remarks
  * Uses utils.Interface to handle large parameter count (14 params). TypeScript has encoding limitations
  * when dealing with functions that have many parameters. This workaround is needed for functions with
@@ -212,6 +225,7 @@ export function encodeChargePayment({
  * @param provider - Web3 provider or signer to interact with the blockchain
  * @returns The encoded function data as a hex string, ready to be used in a transaction
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export function encodeReclaimPayment({
   paymentReference,
@@ -234,6 +248,7 @@ export function encodeReclaimPayment({
  * @param provider - Web3 provider or signer to interact with the blockchain
  * @returns The encoded function data as a hex string, ready to be used in a transaction
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export function encodeRefundPayment({
   params,
@@ -261,6 +276,7 @@ export function encodeRefundPayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the transaction response
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function authorizePayment({
   params,
@@ -296,6 +312,7 @@ export async function authorizePayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the transaction response
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function capturePayment({
   params,
@@ -331,6 +348,7 @@ export async function capturePayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the transaction response
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function voidPayment({
   paymentReference,
@@ -366,6 +384,7 @@ export async function voidPayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the transaction response
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function chargePayment({
   params,
@@ -401,6 +420,7 @@ export async function chargePayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the transaction response
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function reclaimPayment({
   paymentReference,
@@ -436,6 +456,7 @@ export async function reclaimPayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the transaction response
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function refundPayment({
   params,
@@ -471,6 +492,7 @@ export async function refundPayment({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the payment data
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function getPaymentData({
   paymentReference,
@@ -511,6 +533,7 @@ export async function getPaymentData({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to the payment state
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function getPaymentState({
   paymentReference,
@@ -535,6 +558,7 @@ export async function getPaymentState({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to true if the payment can be captured
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function canCapture({
   paymentReference,
@@ -557,6 +581,7 @@ export async function canCapture({
  * @param network - The EVM chain name where the wrapper is deployed
  * @returns A Promise resolving to true if the payment can be voided
  * @throws {Error} If the ERC20CommerceEscrowWrapper is not deployed on the specified network
+ * @deprecated Do not use. This retired integration is unsupported and this API will be removed in the next major release.
  */
 export async function canVoid({
   paymentReference,
