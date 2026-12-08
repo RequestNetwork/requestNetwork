@@ -182,6 +182,10 @@ export const getTheGraphClientUrl = (
       return THE_GRAPH_URL_TRON;
     case chain === 'nile':
       return THE_GRAPH_URL_TRON_NILE;
+    case chain === 'base' && !shouldUseTheGraphExplorer:
+      throw new Error(
+        'Base payment detection requires a The Graph Gateway API key or a subgraph URL.',
+      );
     default:
       return shouldUseTheGraphExplorer ? theGraphExplorerUrl : theGraphStudioUrl;
   }

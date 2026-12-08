@@ -58,7 +58,9 @@ export abstract class PaymentDetectorBase<
 For TheGraph-based information retrieval, a client can be retrieved using `getTheGraphClient()` in `./src/thegraph/index.ts`. It provides a strongly typed interface, generated based on the queries in `/src/thegraph/queries`.
 
 The automated type generation is configured within files `./codegen.yml` (for EVM chains) and `./codegen-near.yml` (for Near) and output in `./src/thegraph/generated`.
-It depends on the deployed subgraphs schema and on the queries.
+EVM code generation uses the checked-in query schema in `./src/thegraph/schema.graphql`.
+For Base runtime queries, pass either `theGraphExplorerApiKey` to use The Graph Gateway or
+`url` to use your own subgraph endpoint.
 
 The code generation is included in the pre-build script and can be run manually:
 
