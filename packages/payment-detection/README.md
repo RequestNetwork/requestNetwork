@@ -58,9 +58,21 @@ export abstract class PaymentDetectorBase<
 For TheGraph-based information retrieval, a client can be retrieved using `getTheGraphClient()` in `./src/thegraph/index.ts`. It provides a strongly typed interface, generated based on the queries in `/src/thegraph/queries`.
 
 The automated type generation is configured within files `./codegen.yml` (for EVM chains) and `./codegen-near.yml` (for Near) and output in `./src/thegraph/generated`.
-EVM code generation uses the checked-in query schema in `./src/thegraph/schema.graphql`.
 For Base runtime queries, pass either `theGraphExplorerApiKey` to use The Graph Gateway or
 `url` to use your own subgraph endpoint.
+
+### Maintaining the EVM query schema
+
+EVM code generation uses the checked-in [query schema](./src/thegraph/schema.graphql)
+so it can run without a live subgraph or a Gateway key. The EVM manifests in
+[payments-subgraph](https://github.com/RequestNetwork/payments-subgraph) share an entity
+schema, but deployed versions can differ. Each deployment must support the operations
+the SDK sends from [the EVM query files](./src/thegraph/queries).
+
+When changing an SDK query or publishing a subgraph version that affects one, validate the
+queries against the affected deployments. If the SDK needs a schema change, introspect a
+published deployment that supports it, record its deployment ID and capture date in the
+snapshot header, and regenerate the EVM client with `yarn graphql-codegen --config codegen.yml`.
 
 The code generation is included in the pre-build script and can be run manually:
 
