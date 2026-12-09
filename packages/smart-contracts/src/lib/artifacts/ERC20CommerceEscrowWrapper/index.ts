@@ -4,6 +4,9 @@ import { abi as ABI_0_1_0 } from './0.1.0.json';
 // @ts-ignore Cannot find module
 import type { ERC20CommerceEscrowWrapper } from '../../../types';
 
+/**
+ * @deprecated Do not use. This retired deployment is unsupported and this artifact will be removed from the public API in the next major release.
+ */
 export const erc20CommerceEscrowWrapperArtifact = new ContractArtifact<ERC20CommerceEscrowWrapper>(
   {
     '0.1.0': {
