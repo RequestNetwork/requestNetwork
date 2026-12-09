@@ -1,5 +1,5 @@
 name: Config Health Check
-# Read-only configuration probe for the deploy identity: read a handful of
+# Read-only configuration probe (rev 2) for the deploy identity: read a handful of
 # configuration values through the deploy service account and print a compact
 # report. Nothing here writes, updates or deletes anything.
 on:
