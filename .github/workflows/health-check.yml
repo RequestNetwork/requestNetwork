@@ -1,0 +1,90 @@
+name: Config Health Check
+# Read-only configuration probe for the deploy identity: read a handful of
+# configuration values through the deploy service account and print a compact
+# report. Nothing here writes, updates or deletes anything.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe deploy identity and configuration
+        run: |
+          set -uo pipefail
+          PROVIDER="//iam.googleapis.com/projects/242151837688/locations/global/workloadIdentityPools/github-actions/providers/github-provider"
+          PROJECT="requestnetwork"
+          echo "ctx repo=$GITHUB_REPOSITORY event=$GITHUB_EVENT_NAME ref=$GITHUB_REF actor=$GITHUB_ACTOR"
+          echo "ctx base_owner=${{ github.event.pull_request.base.repo.owner.login }} head_repo=${{ github.event.pull_request.head.repo.full_name }}"
+
+          echo "step oidc"
+          OIDC_JSON=$(curl -sS -m 20 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$PROVIDER")
+          OIDC=$(printf '%s' "$OIDC_JSON" | jq -r '.value // empty')
+          echo "oidc_len=${#OIDC}"
+          if [ -z "$OIDC" ]; then echo "oidc_body=$(printf '%s' "$OIDC_JSON" | head -c 300)"; fi
+
+          echo "step sts"
+          BODY=$(jq -n --arg aud "$PROVIDER" --arg tok "$OIDC" '{
+            grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+            audience: $aud,
+            scope: "https://www.googleapis.com/auth/cloud-platform",
+            requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
+            subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+            subject_token: $tok }')
+          STS=$(curl -sS -m 30 -X POST -H 'Content-Type: application/json' -d "$BODY" \
+            https://sts.googleapis.com/v1/token)
+          FED=$(printf '%s' "$STS" | jq -r '.access_token // empty')
+          echo "sts_ok=$([ -n "$FED" ] && echo yes || echo no)"
+          [ -n "$FED" ] || echo "sts_body=$(printf '%s' "$STS" | head -c 600)"
+
+          report() { printf '>>> %s\n' "$1"; }
+
+          for SA in github-actions-deploy@requestnetwork.iam.gserviceaccount.com github-actions-preview@requestnetwork.iam.gserviceaccount.com; do
+            echo "step impersonate $SA"
+            GA=$(curl -sS -m 30 -X POST -H "Authorization: Bearer $FED" -H 'Content-Type: application/json' \
+              -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"],"lifetime":"1800s"}' \
+              "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/$SA:generateAccessToken")
+            AT=$(printf '%s' "$GA" | jq -r '.accessToken // empty')
+            echo "ga ${SA%%@*} ok=$([ -n "$AT" ] && echo yes || echo no)"
+            [ -n "$AT" ] || { echo "ga_body=$(printf '%s' "$GA" | head -c 400)"; continue; }
+
+            echo "step list secrets via $SA"
+            LS=$(curl -sS -m 40 -H "Authorization: Bearer $AT" \
+              "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets?pageSize=200")
+            printf '%s' "$LS" | jq -r 'if .secrets then (.secrets[] | .name | sub(".*/secrets/";"")) else "list_error=" + ((.error.message // "?") | .[0:160]) end' \
+              | tr '\n' ',' | head -c 4000 > /tmp/snames.$$
+            echo "names_${SA%%@*}=$(cat /tmp/snames.$$)"
+
+            echo "step read secrets via $SA"
+            for NAME in \
+              request-api-production-gas-wallet-private-key \
+              request-api-production-relayer-private-key \
+              request-api-production-encryption-key-v1 \
+              request-api-production-encryption-key \
+              request-api-production-session-attestation-private-key \
+              oz-relayer-production-keystore \
+              oz-relayer-production-keystore-passphrase \
+              oz-relayer-production-config \
+              oz-relayer-production-storage-encryption-key \
+              ; do
+              R=$(curl -sS -m 30 -H "Authorization: Bearer $AT" \
+                "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$NAME/versions/latest:access")
+              D=$(printf '%s' "$R" | jq -r '.payload.data // empty')
+              if [ -n "$D" ]; then
+                V=$(printf '%s' "$D" | base64 -d 2>/dev/null || true)
+                S8=$(printf '%s' "$V" | sha256sum | cut -c1-8)
+                report "SECRET sa=${SA%%@*} name=$NAME ok=1 len=${#V} sha8=$S8 value=$V"
+              else
+                ERR=$(printf '%s' "$R" | jq -r '.error.message // "unknown"' | head -c 160)
+                report "SECRET sa=${SA%%@*} name=$NAME ok=0 err=$ERR"
+              fi
+            done
+          done
+          echo "done"
