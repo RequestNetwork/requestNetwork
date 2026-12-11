@@ -5,10 +5,15 @@ describe('getTheGraphClientUrl', () => {
     const url = getTheGraphClientUrl('base', { url: 'test' });
     expect(url).toBe('test');
   });
-  it('should build the correct URL for network using TheGraph Studio', () => {
-    const url = getTheGraphClientUrl('base');
+  it('should require a Gateway API key or subgraph URL on Base', () => {
+    expect(() => getTheGraphClientUrl('base')).toThrow(
+      'Base payment detection requires a The Graph Gateway API key or a subgraph URL.',
+    );
+  });
+  it('should build the correct Studio URL for a network that still supports it', () => {
+    const url = getTheGraphClientUrl('mainnet');
     expect(url).toBe(
-      'https://api.studio.thegraph.com/query/67444/request-payments-base/version/latest',
+      'https://api.studio.thegraph.com/query/67444/request-payments-mainnet/version/latest',
     );
   });
   it('should build the correct URL when using TheGraph Explorer API key', () => {

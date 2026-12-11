@@ -1,0 +1,1179 @@
+# Request Payments EVM query schema, introspected from Base on 2026-12-09.
+# The Graph deployment: QmQNMmiKDjLK2i2ASvvQ2z1mcgWZ5Rysxh7nJdSGFztsRT
+# The EVM manifests share the entity schema in RequestNetwork/payments-subgraph.
+directive @entity on OBJECT
+
+directive @subgraphId(id: String!) on OBJECT
+
+directive @derivedFrom(field: String!) on FIELD_DEFINITION
+
+enum Aggregation_current {
+  exclude
+  include
+}
+
+enum Aggregation_interval {
+  hour
+  day
+}
+
+scalar BigDecimal
+
+scalar BigInt
+
+input BlockChangedFilter {
+  number_gte: Int!
+}
+
+input Block_height {
+  hash: Bytes
+  number: Int
+  number_gte: Int
+}
+
+scalar Bytes
+
+type CommerceEscrow {
+  id: ID!
+  contractAddress: Bytes!
+  reference: Bytes!
+  commercePaymentHash: Bytes!
+  creationBlock: Int!
+  creationTimestamp: Int!
+  escrowState: CommerceEscrowState!
+  tokenAddress: Bytes!
+  amount: BigDecimal!
+  payer: Bytes!
+  merchant: Bytes!
+  events(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: CommerceEscrowEvent_orderBy
+    orderDirection: OrderDirection
+    where: CommerceEscrowEvent_filter
+  ): [CommerceEscrowEvent!]
+}
+
+type CommerceEscrowEvent {
+  id: ID!
+  contractAddress: Bytes!
+  reference: Bytes!
+  escrow: CommerceEscrow!
+  block: Int!
+  timestamp: Int!
+  txHash: Bytes!
+  eventName: CommerceEscrowEventName!
+  from: Bytes!
+  gasUsed: BigInt!
+  gasPrice: BigInt!
+  amount: BigDecimal
+}
+
+enum CommerceEscrowEventName {
+  authorized
+  captured
+  voided
+  charged
+  reclaimed
+  refunded
+}
+
+input CommerceEscrowEvent_filter {
+  id: ID
+  id_not: ID
+  id_gt: ID
+  id_lt: ID
+  id_gte: ID
+  id_lte: ID
+  id_in: [ID!]
+  id_not_in: [ID!]
+  contractAddress: Bytes
+  contractAddress_not: Bytes
+  contractAddress_gt: Bytes
+  contractAddress_lt: Bytes
+  contractAddress_gte: Bytes
+  contractAddress_lte: Bytes
+  contractAddress_in: [Bytes!]
+  contractAddress_not_in: [Bytes!]
+  contractAddress_contains: Bytes
+  contractAddress_not_contains: Bytes
+  reference: Bytes
+  reference_not: Bytes
+  reference_gt: Bytes
+  reference_lt: Bytes
+  reference_gte: Bytes
+  reference_lte: Bytes
+  reference_in: [Bytes!]
+  reference_not_in: [Bytes!]
+  reference_contains: Bytes
+  reference_not_contains: Bytes
+  escrow: String
+  escrow_not: String
+  escrow_gt: String
+  escrow_lt: String
+  escrow_gte: String
+  escrow_lte: String
+  escrow_in: [String!]
+  escrow_not_in: [String!]
+  escrow_contains: String
+  escrow_contains_nocase: String
+  escrow_not_contains: String
+  escrow_not_contains_nocase: String
+  escrow_starts_with: String
+  escrow_starts_with_nocase: String
+  escrow_not_starts_with: String
+  escrow_not_starts_with_nocase: String
+  escrow_ends_with: String
+  escrow_ends_with_nocase: String
+  escrow_not_ends_with: String
+  escrow_not_ends_with_nocase: String
+  escrow_: CommerceEscrow_filter
+  block: Int
+  block_not: Int
+  block_gt: Int
+  block_lt: Int
+  block_gte: Int
+  block_lte: Int
+  block_in: [Int!]
+  block_not_in: [Int!]
+  timestamp: Int
+  timestamp_not: Int
+  timestamp_gt: Int
+  timestamp_lt: Int
+  timestamp_gte: Int
+  timestamp_lte: Int
+  timestamp_in: [Int!]
+  timestamp_not_in: [Int!]
+  txHash: Bytes
+  txHash_not: Bytes
+  txHash_gt: Bytes
+  txHash_lt: Bytes
+  txHash_gte: Bytes
+  txHash_lte: Bytes
+  txHash_in: [Bytes!]
+  txHash_not_in: [Bytes!]
+  txHash_contains: Bytes
+  txHash_not_contains: Bytes
+  eventName: CommerceEscrowEventName
+  eventName_not: CommerceEscrowEventName
+  eventName_in: [CommerceEscrowEventName!]
+  eventName_not_in: [CommerceEscrowEventName!]
+  from: Bytes
+  from_not: Bytes
+  from_gt: Bytes
+  from_lt: Bytes
+  from_gte: Bytes
+  from_lte: Bytes
+  from_in: [Bytes!]
+  from_not_in: [Bytes!]
+  from_contains: Bytes
+  from_not_contains: Bytes
+  gasUsed: BigInt
+  gasUsed_not: BigInt
+  gasUsed_gt: BigInt
+  gasUsed_lt: BigInt
+  gasUsed_gte: BigInt
+  gasUsed_lte: BigInt
+  gasUsed_in: [BigInt!]
+  gasUsed_not_in: [BigInt!]
+  gasPrice: BigInt
+  gasPrice_not: BigInt
+  gasPrice_gt: BigInt
+  gasPrice_lt: BigInt
+  gasPrice_gte: BigInt
+  gasPrice_lte: BigInt
+  gasPrice_in: [BigInt!]
+  gasPrice_not_in: [BigInt!]
+  amount: BigDecimal
+  amount_not: BigDecimal
+  amount_gt: BigDecimal
+  amount_lt: BigDecimal
+  amount_gte: BigDecimal
+  amount_lte: BigDecimal
+  amount_in: [BigDecimal!]
+  amount_not_in: [BigDecimal!]
+  _change_block: BlockChangedFilter
+  and: [CommerceEscrowEvent_filter]
+  or: [CommerceEscrowEvent_filter]
+}
+
+enum CommerceEscrowEvent_orderBy {
+  id
+  contractAddress
+  reference
+  escrow
+  escrow__id
+  escrow__contractAddress
+  escrow__reference
+  escrow__commercePaymentHash
+  escrow__creationBlock
+  escrow__creationTimestamp
+  escrow__escrowState
+  escrow__tokenAddress
+  escrow__amount
+  escrow__payer
+  escrow__merchant
+  block
+  timestamp
+  txHash
+  eventName
+  from
+  gasUsed
+  gasPrice
+  amount
+}
+
+enum CommerceEscrowState {
+  authorized
+  captured
+  voided
+  charged
+  reclaimed
+  refunded
+}
+
+input CommerceEscrow_filter {
+  id: ID
+  id_not: ID
+  id_gt: ID
+  id_lt: ID
+  id_gte: ID
+  id_lte: ID
+  id_in: [ID!]
+  id_not_in: [ID!]
+  contractAddress: Bytes
+  contractAddress_not: Bytes
+  contractAddress_gt: Bytes
+  contractAddress_lt: Bytes
+  contractAddress_gte: Bytes
+  contractAddress_lte: Bytes
+  contractAddress_in: [Bytes!]
+  contractAddress_not_in: [Bytes!]
+  contractAddress_contains: Bytes
+  contractAddress_not_contains: Bytes
+  reference: Bytes
+  reference_not: Bytes
+  reference_gt: Bytes
+  reference_lt: Bytes
+  reference_gte: Bytes
+  reference_lte: Bytes
+  reference_in: [Bytes!]
+  reference_not_in: [Bytes!]
+  reference_contains: Bytes
+  reference_not_contains: Bytes
+  commercePaymentHash: Bytes
+  commercePaymentHash_not: Bytes
+  commercePaymentHash_gt: Bytes
+  commercePaymentHash_lt: Bytes
+  commercePaymentHash_gte: Bytes
+  commercePaymentHash_lte: Bytes
+  commercePaymentHash_in: [Bytes!]
+  commercePaymentHash_not_in: [Bytes!]
+  commercePaymentHash_contains: Bytes
+  commercePaymentHash_not_contains: Bytes
+  creationBlock: Int
+  creationBlock_not: Int
+  creationBlock_gt: Int
+  creationBlock_lt: Int
+  creationBlock_gte: Int
+  creationBlock_lte: Int
+  creationBlock_in: [Int!]
+  creationBlock_not_in: [Int!]
+  creationTimestamp: Int
+  creationTimestamp_not: Int
+  creationTimestamp_gt: Int
+  creationTimestamp_lt: Int
+  creationTimestamp_gte: Int
+  creationTimestamp_lte: Int
+  creationTimestamp_in: [Int!]
+  creationTimestamp_not_in: [Int!]
+  escrowState: CommerceEscrowState
+  escrowState_not: CommerceEscrowState
+  escrowState_in: [CommerceEscrowState!]
+  escrowState_not_in: [CommerceEscrowState!]
+  tokenAddress: Bytes
+  tokenAddress_not: Bytes
+  tokenAddress_gt: Bytes
+  tokenAddress_lt: Bytes
+  tokenAddress_gte: Bytes
+  tokenAddress_lte: Bytes
+  tokenAddress_in: [Bytes!]
+  tokenAddress_not_in: [Bytes!]
+  tokenAddress_contains: Bytes
+  tokenAddress_not_contains: Bytes
+  amount: BigDecimal
+  amount_not: BigDecimal
+  amount_gt: BigDecimal
+  amount_lt: BigDecimal
+  amount_gte: BigDecimal
+  amount_lte: BigDecimal
+  amount_in: [BigDecimal!]
+  amount_not_in: [BigDecimal!]
+  payer: Bytes
+  payer_not: Bytes
+  payer_gt: Bytes
+  payer_lt: Bytes
+  payer_gte: Bytes
+  payer_lte: Bytes
+  payer_in: [Bytes!]
+  payer_not_in: [Bytes!]
+  payer_contains: Bytes
+  payer_not_contains: Bytes
+  merchant: Bytes
+  merchant_not: Bytes
+  merchant_gt: Bytes
+  merchant_lt: Bytes
+  merchant_gte: Bytes
+  merchant_lte: Bytes
+  merchant_in: [Bytes!]
+  merchant_not_in: [Bytes!]
+  merchant_contains: Bytes
+  merchant_not_contains: Bytes
+  events_: CommerceEscrowEvent_filter
+  _change_block: BlockChangedFilter
+  and: [CommerceEscrow_filter]
+  or: [CommerceEscrow_filter]
+}
+
+enum CommerceEscrow_orderBy {
+  id
+  contractAddress
+  reference
+  commercePaymentHash
+  creationBlock
+  creationTimestamp
+  escrowState
+  tokenAddress
+  amount
+  payer
+  merchant
+  events
+}
+
+type Escrow {
+  id: ID!
+  contractAddress: Bytes!
+  paymentProxyAddress: Bytes!
+  reference: Bytes!
+  creationBlock: Int!
+  creationTimestamp: Int!
+  escrowState: EscrowState!
+  tokenAddress: Bytes!
+  amount: BigDecimal!
+  feeAmount: BigDecimal!
+  feeAddress: Bytes!
+  from: Bytes!
+  to: Bytes
+  events(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: EscrowEvent_orderBy
+    orderDirection: OrderDirection
+    where: EscrowEvent_filter
+  ): [EscrowEvent!]
+}
+
+type EscrowEvent {
+  id: ID!
+  contractAddress: Bytes!
+  reference: Bytes!
+  escrow: Escrow!
+  block: Int!
+  timestamp: Int!
+  txHash: Bytes!
+  eventName: EventName!
+  from: Bytes!
+  gasUsed: BigInt!
+  gasPrice: BigInt!
+}
+
+input EscrowEvent_filter {
+  id: ID
+  id_not: ID
+  id_gt: ID
+  id_lt: ID
+  id_gte: ID
+  id_lte: ID
+  id_in: [ID!]
+  id_not_in: [ID!]
+  contractAddress: Bytes
+  contractAddress_not: Bytes
+  contractAddress_gt: Bytes
+  contractAddress_lt: Bytes
+  contractAddress_gte: Bytes
+  contractAddress_lte: Bytes
+  contractAddress_in: [Bytes!]
+  contractAddress_not_in: [Bytes!]
+  contractAddress_contains: Bytes
+  contractAddress_not_contains: Bytes
+  reference: Bytes
+  reference_not: Bytes
+  reference_gt: Bytes
+  reference_lt: Bytes
+  reference_gte: Bytes
+  reference_lte: Bytes
+  reference_in: [Bytes!]
+  reference_not_in: [Bytes!]
+  reference_contains: Bytes
+  reference_not_contains: Bytes
+  escrow: String
+  escrow_not: String
+  escrow_gt: String
+  escrow_lt: String
+  escrow_gte: String
+  escrow_lte: String
+  escrow_in: [String!]
+  escrow_not_in: [String!]
+  escrow_contains: String
+  escrow_contains_nocase: String
+  escrow_not_contains: String
+  escrow_not_contains_nocase: String
+  escrow_starts_with: String
+  escrow_starts_with_nocase: String
+  escrow_not_starts_with: String
+  escrow_not_starts_with_nocase: String
+  escrow_ends_with: String
+  escrow_ends_with_nocase: String
+  escrow_not_ends_with: String
+  escrow_not_ends_with_nocase: String
+  escrow_: Escrow_filter
+  block: Int
+  block_not: Int
+  block_gt: Int
+  block_lt: Int
+  block_gte: Int
+  block_lte: Int
+  block_in: [Int!]
+  block_not_in: [Int!]
+  timestamp: Int
+  timestamp_not: Int
+  timestamp_gt: Int
+  timestamp_lt: Int
+  timestamp_gte: Int
+  timestamp_lte: Int
+  timestamp_in: [Int!]
+  timestamp_not_in: [Int!]
+  txHash: Bytes
+  txHash_not: Bytes
+  txHash_gt: Bytes
+  txHash_lt: Bytes
+  txHash_gte: Bytes
+  txHash_lte: Bytes
+  txHash_in: [Bytes!]
+  txHash_not_in: [Bytes!]
+  txHash_contains: Bytes
+  txHash_not_contains: Bytes
+  eventName: EventName
+  eventName_not: EventName
+  eventName_in: [EventName!]
+  eventName_not_in: [EventName!]
+  from: Bytes
+  from_not: Bytes
+  from_gt: Bytes
+  from_lt: Bytes
+  from_gte: Bytes
+  from_lte: Bytes
+  from_in: [Bytes!]
+  from_not_in: [Bytes!]
+  from_contains: Bytes
+  from_not_contains: Bytes
+  gasUsed: BigInt
+  gasUsed_not: BigInt
+  gasUsed_gt: BigInt
+  gasUsed_lt: BigInt
+  gasUsed_gte: BigInt
+  gasUsed_lte: BigInt
+  gasUsed_in: [BigInt!]
+  gasUsed_not_in: [BigInt!]
+  gasPrice: BigInt
+  gasPrice_not: BigInt
+  gasPrice_gt: BigInt
+  gasPrice_lt: BigInt
+  gasPrice_gte: BigInt
+  gasPrice_lte: BigInt
+  gasPrice_in: [BigInt!]
+  gasPrice_not_in: [BigInt!]
+  _change_block: BlockChangedFilter
+  and: [EscrowEvent_filter]
+  or: [EscrowEvent_filter]
+}
+
+enum EscrowEvent_orderBy {
+  id
+  contractAddress
+  reference
+  escrow
+  escrow__id
+  escrow__contractAddress
+  escrow__paymentProxyAddress
+  escrow__reference
+  escrow__creationBlock
+  escrow__creationTimestamp
+  escrow__escrowState
+  escrow__tokenAddress
+  escrow__amount
+  escrow__feeAmount
+  escrow__feeAddress
+  escrow__from
+  escrow__to
+  block
+  timestamp
+  txHash
+  eventName
+  from
+  gasUsed
+  gasPrice
+}
+
+enum EscrowState {
+  paidEscrow
+  paidIssuer
+  emergency
+  frozen
+}
+
+input Escrow_filter {
+  id: ID
+  id_not: ID
+  id_gt: ID
+  id_lt: ID
+  id_gte: ID
+  id_lte: ID
+  id_in: [ID!]
+  id_not_in: [ID!]
+  contractAddress: Bytes
+  contractAddress_not: Bytes
+  contractAddress_gt: Bytes
+  contractAddress_lt: Bytes
+  contractAddress_gte: Bytes
+  contractAddress_lte: Bytes
+  contractAddress_in: [Bytes!]
+  contractAddress_not_in: [Bytes!]
+  contractAddress_contains: Bytes
+  contractAddress_not_contains: Bytes
+  paymentProxyAddress: Bytes
+  paymentProxyAddress_not: Bytes
+  paymentProxyAddress_gt: Bytes
+  paymentProxyAddress_lt: Bytes
+  paymentProxyAddress_gte: Bytes
+  paymentProxyAddress_lte: Bytes
+  paymentProxyAddress_in: [Bytes!]
+  paymentProxyAddress_not_in: [Bytes!]
+  paymentProxyAddress_contains: Bytes
+  paymentProxyAddress_not_contains: Bytes
+  reference: Bytes
+  reference_not: Bytes
+  reference_gt: Bytes
+  reference_lt: Bytes
+  reference_gte: Bytes
+  reference_lte: Bytes
+  reference_in: [Bytes!]
+  reference_not_in: [Bytes!]
+  reference_contains: Bytes
+  reference_not_contains: Bytes
+  creationBlock: Int
+  creationBlock_not: Int
+  creationBlock_gt: Int
+  creationBlock_lt: Int
+  creationBlock_gte: Int
+  creationBlock_lte: Int
+  creationBlock_in: [Int!]
+  creationBlock_not_in: [Int!]
+  creationTimestamp: Int
+  creationTimestamp_not: Int
+  creationTimestamp_gt: Int
+  creationTimestamp_lt: Int
+  creationTimestamp_gte: Int
+  creationTimestamp_lte: Int
+  creationTimestamp_in: [Int!]
+  creationTimestamp_not_in: [Int!]
+  escrowState: EscrowState
+  escrowState_not: EscrowState
+  escrowState_in: [EscrowState!]
+  escrowState_not_in: [EscrowState!]
+  tokenAddress: Bytes
+  tokenAddress_not: Bytes
+  tokenAddress_gt: Bytes
+  tokenAddress_lt: Bytes
+  tokenAddress_gte: Bytes
+  tokenAddress_lte: Bytes
+  tokenAddress_in: [Bytes!]
+  tokenAddress_not_in: [Bytes!]
+  tokenAddress_contains: Bytes
+  tokenAddress_not_contains: Bytes
+  amount: BigDecimal
+  amount_not: BigDecimal
+  amount_gt: BigDecimal
+  amount_lt: BigDecimal
+  amount_gte: BigDecimal
+  amount_lte: BigDecimal
+  amount_in: [BigDecimal!]
+  amount_not_in: [BigDecimal!]
+  feeAmount: BigDecimal
+  feeAmount_not: BigDecimal
+  feeAmount_gt: BigDecimal
+  feeAmount_lt: BigDecimal
+  feeAmount_gte: BigDecimal
+  feeAmount_lte: BigDecimal
+  feeAmount_in: [BigDecimal!]
+  feeAmount_not_in: [BigDecimal!]
+  feeAddress: Bytes
+  feeAddress_not: Bytes
+  feeAddress_gt: Bytes
+  feeAddress_lt: Bytes
+  feeAddress_gte: Bytes
+  feeAddress_lte: Bytes
+  feeAddress_in: [Bytes!]
+  feeAddress_not_in: [Bytes!]
+  feeAddress_contains: Bytes
+  feeAddress_not_contains: Bytes
+  from: Bytes
+  from_not: Bytes
+  from_gt: Bytes
+  from_lt: Bytes
+  from_gte: Bytes
+  from_lte: Bytes
+  from_in: [Bytes!]
+  from_not_in: [Bytes!]
+  from_contains: Bytes
+  from_not_contains: Bytes
+  to: Bytes
+  to_not: Bytes
+  to_gt: Bytes
+  to_lt: Bytes
+  to_gte: Bytes
+  to_lte: Bytes
+  to_in: [Bytes!]
+  to_not_in: [Bytes!]
+  to_contains: Bytes
+  to_not_contains: Bytes
+  events_: EscrowEvent_filter
+  _change_block: BlockChangedFilter
+  and: [Escrow_filter]
+  or: [Escrow_filter]
+}
+
+enum Escrow_orderBy {
+  id
+  contractAddress
+  paymentProxyAddress
+  reference
+  creationBlock
+  creationTimestamp
+  escrowState
+  tokenAddress
+  amount
+  feeAmount
+  feeAddress
+  from
+  to
+  events
+}
+
+enum EventName {
+  paidEscrow
+  paidIssuer
+  initiateEmergencyClaim
+  revertEmergencyClaim
+  freezeEscrow
+}
+
+scalar Int8
+
+enum LogLevel {
+  CRITICAL
+  ERROR
+  WARNING
+  INFO
+  DEBUG
+}
+
+enum OrderDirection {
+  asc
+  desc
+}
+
+type Payment {
+  id: ID!
+  contractAddress: Bytes!
+  tokenAddress: Bytes
+  to: Bytes!
+  from: Bytes!
+  reference: Bytes!
+  block: Int!
+  timestamp: Int!
+  txHash: Bytes!
+  gasUsed: BigInt!
+  gasPrice: BigInt!
+  amount: BigDecimal!
+  feeAmount: BigDecimal
+  feeAddress: Bytes
+  currency: Bytes
+  amountInCrypto: BigDecimal
+  feeAmountInCrypto: BigDecimal
+  maxRateTimespan: Int
+}
+
+input Payment_filter {
+  id: ID
+  id_not: ID
+  id_gt: ID
+  id_lt: ID
+  id_gte: ID
+  id_lte: ID
+  id_in: [ID!]
+  id_not_in: [ID!]
+  contractAddress: Bytes
+  contractAddress_not: Bytes
+  contractAddress_gt: Bytes
+  contractAddress_lt: Bytes
+  contractAddress_gte: Bytes
+  contractAddress_lte: Bytes
+  contractAddress_in: [Bytes!]
+  contractAddress_not_in: [Bytes!]
+  contractAddress_contains: Bytes
+  contractAddress_not_contains: Bytes
+  tokenAddress: Bytes
+  tokenAddress_not: Bytes
+  tokenAddress_gt: Bytes
+  tokenAddress_lt: Bytes
+  tokenAddress_gte: Bytes
+  tokenAddress_lte: Bytes
+  tokenAddress_in: [Bytes!]
+  tokenAddress_not_in: [Bytes!]
+  tokenAddress_contains: Bytes
+  tokenAddress_not_contains: Bytes
+  to: Bytes
+  to_not: Bytes
+  to_gt: Bytes
+  to_lt: Bytes
+  to_gte: Bytes
+  to_lte: Bytes
+  to_in: [Bytes!]
+  to_not_in: [Bytes!]
+  to_contains: Bytes
+  to_not_contains: Bytes
+  from: Bytes
+  from_not: Bytes
+  from_gt: Bytes
+  from_lt: Bytes
+  from_gte: Bytes
+  from_lte: Bytes
+  from_in: [Bytes!]
+  from_not_in: [Bytes!]
+  from_contains: Bytes
+  from_not_contains: Bytes
+  reference: Bytes
+  reference_not: Bytes
+  reference_gt: Bytes
+  reference_lt: Bytes
+  reference_gte: Bytes
+  reference_lte: Bytes
+  reference_in: [Bytes!]
+  reference_not_in: [Bytes!]
+  reference_contains: Bytes
+  reference_not_contains: Bytes
+  block: Int
+  block_not: Int
+  block_gt: Int
+  block_lt: Int
+  block_gte: Int
+  block_lte: Int
+  block_in: [Int!]
+  block_not_in: [Int!]
+  timestamp: Int
+  timestamp_not: Int
+  timestamp_gt: Int
+  timestamp_lt: Int
+  timestamp_gte: Int
+  timestamp_lte: Int
+  timestamp_in: [Int!]
+  timestamp_not_in: [Int!]
+  txHash: Bytes
+  txHash_not: Bytes
+  txHash_gt: Bytes
+  txHash_lt: Bytes
+  txHash_gte: Bytes
+  txHash_lte: Bytes
+  txHash_in: [Bytes!]
+  txHash_not_in: [Bytes!]
+  txHash_contains: Bytes
+  txHash_not_contains: Bytes
+  gasUsed: BigInt
+  gasUsed_not: BigInt
+  gasUsed_gt: BigInt
+  gasUsed_lt: BigInt
+  gasUsed_gte: BigInt
+  gasUsed_lte: BigInt
+  gasUsed_in: [BigInt!]
+  gasUsed_not_in: [BigInt!]
+  gasPrice: BigInt
+  gasPrice_not: BigInt
+  gasPrice_gt: BigInt
+  gasPrice_lt: BigInt
+  gasPrice_gte: BigInt
+  gasPrice_lte: BigInt
+  gasPrice_in: [BigInt!]
+  gasPrice_not_in: [BigInt!]
+  amount: BigDecimal
+  amount_not: BigDecimal
+  amount_gt: BigDecimal
+  amount_lt: BigDecimal
+  amount_gte: BigDecimal
+  amount_lte: BigDecimal
+  amount_in: [BigDecimal!]
+  amount_not_in: [BigDecimal!]
+  feeAmount: BigDecimal
+  feeAmount_not: BigDecimal
+  feeAmount_gt: BigDecimal
+  feeAmount_lt: BigDecimal
+  feeAmount_gte: BigDecimal
+  feeAmount_lte: BigDecimal
+  feeAmount_in: [BigDecimal!]
+  feeAmount_not_in: [BigDecimal!]
+  feeAddress: Bytes
+  feeAddress_not: Bytes
+  feeAddress_gt: Bytes
+  feeAddress_lt: Bytes
+  feeAddress_gte: Bytes
+  feeAddress_lte: Bytes
+  feeAddress_in: [Bytes!]
+  feeAddress_not_in: [Bytes!]
+  feeAddress_contains: Bytes
+  feeAddress_not_contains: Bytes
+  currency: Bytes
+  currency_not: Bytes
+  currency_gt: Bytes
+  currency_lt: Bytes
+  currency_gte: Bytes
+  currency_lte: Bytes
+  currency_in: [Bytes!]
+  currency_not_in: [Bytes!]
+  currency_contains: Bytes
+  currency_not_contains: Bytes
+  amountInCrypto: BigDecimal
+  amountInCrypto_not: BigDecimal
+  amountInCrypto_gt: BigDecimal
+  amountInCrypto_lt: BigDecimal
+  amountInCrypto_gte: BigDecimal
+  amountInCrypto_lte: BigDecimal
+  amountInCrypto_in: [BigDecimal!]
+  amountInCrypto_not_in: [BigDecimal!]
+  feeAmountInCrypto: BigDecimal
+  feeAmountInCrypto_not: BigDecimal
+  feeAmountInCrypto_gt: BigDecimal
+  feeAmountInCrypto_lt: BigDecimal
+  feeAmountInCrypto_gte: BigDecimal
+  feeAmountInCrypto_lte: BigDecimal
+  feeAmountInCrypto_in: [BigDecimal!]
+  feeAmountInCrypto_not_in: [BigDecimal!]
+  maxRateTimespan: Int
+  maxRateTimespan_not: Int
+  maxRateTimespan_gt: Int
+  maxRateTimespan_lt: Int
+  maxRateTimespan_gte: Int
+  maxRateTimespan_lte: Int
+  maxRateTimespan_in: [Int!]
+  maxRateTimespan_not_in: [Int!]
+  _change_block: BlockChangedFilter
+  and: [Payment_filter]
+  or: [Payment_filter]
+}
+
+enum Payment_orderBy {
+  id
+  contractAddress
+  tokenAddress
+  to
+  from
+  reference
+  block
+  timestamp
+  txHash
+  gasUsed
+  gasPrice
+  amount
+  feeAmount
+  feeAddress
+  currency
+  amountInCrypto
+  feeAmountInCrypto
+  maxRateTimespan
+}
+
+type Query {
+  payment(id: ID!, block: Block_height, subgraphError: _SubgraphErrorPolicy_! = deny): Payment
+  payments(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: Payment_orderBy
+    orderDirection: OrderDirection
+    where: Payment_filter
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): [Payment!]!
+  escrow(id: ID!, block: Block_height, subgraphError: _SubgraphErrorPolicy_! = deny): Escrow
+  escrows(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: Escrow_orderBy
+    orderDirection: OrderDirection
+    where: Escrow_filter
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): [Escrow!]!
+  escrowEvent(
+    id: ID!
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): EscrowEvent
+  escrowEvents(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: EscrowEvent_orderBy
+    orderDirection: OrderDirection
+    where: EscrowEvent_filter
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): [EscrowEvent!]!
+  singleRequestProxyDeployment(
+    id: ID!
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): SingleRequestProxyDeployment
+  singleRequestProxyDeployments(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: SingleRequestProxyDeployment_orderBy
+    orderDirection: OrderDirection
+    where: SingleRequestProxyDeployment_filter
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): [SingleRequestProxyDeployment!]!
+  commerceEscrow(
+    id: ID!
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): CommerceEscrow
+  commerceEscrows(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: CommerceEscrow_orderBy
+    orderDirection: OrderDirection
+    where: CommerceEscrow_filter
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): [CommerceEscrow!]!
+  commerceEscrowEvent(
+    id: ID!
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): CommerceEscrowEvent
+  commerceEscrowEvents(
+    skip: Int = 0
+    first: Int = 100
+    orderBy: CommerceEscrowEvent_orderBy
+    orderDirection: OrderDirection
+    where: CommerceEscrowEvent_filter
+    block: Block_height
+    subgraphError: _SubgraphErrorPolicy_! = deny
+  ): [CommerceEscrowEvent!]!
+  _meta(block: Block_height): _Meta_
+  _logs(
+    level: LogLevel
+    from: String
+    to: String
+    search: String
+    first: Int = 100
+    skip: Int = 0
+    orderDirection: OrderDirection = desc
+  ): [_Log_!]!
+}
+
+type SingleRequestProxyDeployment {
+  id: ID!
+  proxyAddress: Bytes!
+  payee: Bytes!
+  tokenAddress: Bytes
+  paymentReference: Bytes!
+  proxyType: SingleRequestProxyType!
+  feeAddress: Bytes!
+  feeAmount: BigInt!
+  feeProxyUsed: Bytes!
+  block: Int!
+  timestamp: Int!
+  txHash: Bytes!
+}
+
+input SingleRequestProxyDeployment_filter {
+  id: ID
+  id_not: ID
+  id_gt: ID
+  id_lt: ID
+  id_gte: ID
+  id_lte: ID
+  id_in: [ID!]
+  id_not_in: [ID!]
+  proxyAddress: Bytes
+  proxyAddress_not: Bytes
+  proxyAddress_gt: Bytes
+  proxyAddress_lt: Bytes
+  proxyAddress_gte: Bytes
+  proxyAddress_lte: Bytes
+  proxyAddress_in: [Bytes!]
+  proxyAddress_not_in: [Bytes!]
+  proxyAddress_contains: Bytes
+  proxyAddress_not_contains: Bytes
+  payee: Bytes
+  payee_not: Bytes
+  payee_gt: Bytes
+  payee_lt: Bytes
+  payee_gte: Bytes
+  payee_lte: Bytes
+  payee_in: [Bytes!]
+  payee_not_in: [Bytes!]
+  payee_contains: Bytes
+  payee_not_contains: Bytes
+  tokenAddress: Bytes
+  tokenAddress_not: Bytes
+  tokenAddress_gt: Bytes
+  tokenAddress_lt: Bytes
+  tokenAddress_gte: Bytes
+  tokenAddress_lte: Bytes
+  tokenAddress_in: [Bytes!]
+  tokenAddress_not_in: [Bytes!]
+  tokenAddress_contains: Bytes
+  tokenAddress_not_contains: Bytes
+  paymentReference: Bytes
+  paymentReference_not: Bytes
+  paymentReference_gt: Bytes
+  paymentReference_lt: Bytes
+  paymentReference_gte: Bytes
+  paymentReference_lte: Bytes
+  paymentReference_in: [Bytes!]
+  paymentReference_not_in: [Bytes!]
+  paymentReference_contains: Bytes
+  paymentReference_not_contains: Bytes
+  proxyType: SingleRequestProxyType
+  proxyType_not: SingleRequestProxyType
+  proxyType_in: [SingleRequestProxyType!]
+  proxyType_not_in: [SingleRequestProxyType!]
+  feeAddress: Bytes
+  feeAddress_not: Bytes
+  feeAddress_gt: Bytes
+  feeAddress_lt: Bytes
+  feeAddress_gte: Bytes
+  feeAddress_lte: Bytes
+  feeAddress_in: [Bytes!]
+  feeAddress_not_in: [Bytes!]
+  feeAddress_contains: Bytes
+  feeAddress_not_contains: Bytes
+  feeAmount: BigInt
+  feeAmount_not: BigInt
+  feeAmount_gt: BigInt
+  feeAmount_lt: BigInt
+  feeAmount_gte: BigInt
+  feeAmount_lte: BigInt
+  feeAmount_in: [BigInt!]
+  feeAmount_not_in: [BigInt!]
+  feeProxyUsed: Bytes
+  feeProxyUsed_not: Bytes
+  feeProxyUsed_gt: Bytes
+  feeProxyUsed_lt: Bytes
+  feeProxyUsed_gte: Bytes
+  feeProxyUsed_lte: Bytes
+  feeProxyUsed_in: [Bytes!]
+  feeProxyUsed_not_in: [Bytes!]
+  feeProxyUsed_contains: Bytes
+  feeProxyUsed_not_contains: Bytes
+  block: Int
+  block_not: Int
+  block_gt: Int
+  block_lt: Int
+  block_gte: Int
+  block_lte: Int
+  block_in: [Int!]
+  block_not_in: [Int!]
+  timestamp: Int
+  timestamp_not: Int
+  timestamp_gt: Int
+  timestamp_lt: Int
+  timestamp_gte: Int
+  timestamp_lte: Int
+  timestamp_in: [Int!]
+  timestamp_not_in: [Int!]
+  txHash: Bytes
+  txHash_not: Bytes
+  txHash_gt: Bytes
+  txHash_lt: Bytes
+  txHash_gte: Bytes
+  txHash_lte: Bytes
+  txHash_in: [Bytes!]
+  txHash_not_in: [Bytes!]
+  txHash_contains: Bytes
+  txHash_not_contains: Bytes
+  _change_block: BlockChangedFilter
+  and: [SingleRequestProxyDeployment_filter]
+  or: [SingleRequestProxyDeployment_filter]
+}
+
+enum SingleRequestProxyDeployment_orderBy {
+  id
+  proxyAddress
+  payee
+  tokenAddress
+  paymentReference
+  proxyType
+  feeAddress
+  feeAmount
+  feeProxyUsed
+  block
+  timestamp
+  txHash
+}
+
+enum SingleRequestProxyType {
+  Ethereum
+  ERC20
+}
+
+scalar Timestamp
+
+type _Block_ {
+  hash: Bytes
+  number: Int!
+  timestamp: Int
+  parentHash: Bytes
+}
+
+type _LogArgument_ {
+  key: String!
+  value: String!
+}
+
+type _LogMeta_ {
+  module: String!
+  line: Int!
+  column: Int!
+}
+
+type _Log_ {
+  id: String!
+  subgraphId: String!
+  timestamp: String!
+  level: LogLevel!
+  text: String!
+  arguments: [_LogArgument_!]!
+  meta: _LogMeta_!
+}
+
+type _Meta_ {
+  block: _Block_!
+  deployment: String!
+  hasIndexingErrors: Boolean!
+}
+
+enum _SubgraphErrorPolicy_ {
+  allow
+  deny
+}
