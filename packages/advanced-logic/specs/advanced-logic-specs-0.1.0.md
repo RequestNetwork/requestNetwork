@@ -20,7 +20,7 @@ This list of possible extension types:
 
 | Extension type  | type code        | Description                        | Note                                                                                                                                                                                                         |
 | --------------- | ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Content data    | `contentData`    | Extra data to document the request | see [request data format](https://docs.request.network/development/v1/guides/using-request-network-data-format)                                                                                              |
+| Content data    | `contentData`    | Extra data to document the request | see [request data format](https://docs.request.network/advanced/introduction-to-the-request-protocol/request-logic)                                                                                              |
 | Payment Network | `paymentNetwork` | Payment detection                  | 3 types: <br> - Declarative (Bilateral consensus) <br> - Read (Proof of payment offchain) <br> - Write (Proof written by third party on chain) <br> Linked to currencies: <br> - BTC <br> - ETH <br> - [...] |
 
 Other features (e.g. Escrow, Payment conditions...) are not handled in this first version but maybe develop later.
