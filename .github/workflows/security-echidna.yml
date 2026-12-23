@@ -28,6 +28,12 @@ permissions:
   pull-requests: write
   issues: write
 
+env:
+  # Pinned: the image installs the newest solc on first use, so a new solc release can break the build.
+  # Keep SOLC_VERSION in sync with packages/smart-contracts/hardhat.config.ts.
+  ECHIDNA_IMAGE: trailofbits/echidna:v2.4.0@sha256:ed876724eff8fd10c3d5c53d331768e8259f85612a5f07d38307c40e606bbadc
+  SOLC_VERSION: '0.8.9'
+
 jobs:
   echidna-fuzzing:
     name: Echidna Property-Based Fuzzing
@@ -67,8 +73,13 @@ jobs:
 
       - name: Setup Echidna
         run: |
-          # Pull Echidna Docker image
-          docker pull trailofbits/echidna:latest
+          # Add the solc version used by the contracts to the Echidna image
+          docker build --tag echidna-solc - << EOF
+          FROM $ECHIDNA_IMAGE
+          RUN solc-select install $SOLC_VERSION
+          ENV SOLC_VERSION=$SOLC_VERSION
+          EOF
+          docker run --rm echidna-solc solc --version | grep -F "Version: $SOLC_VERSION+"
 
           # Create a wrapper script to run echidna via docker
           # Mount the entire monorepo to ensure node_modules is accessible
@@ -84,7 +95,7 @@ jobs:
           REL_PATH="${PWD#$REPO_ROOT/}"
 
           # Run echidna with repo root mounted
-          docker run --rm -v "$REPO_ROOT":/src -w "/src/$REL_PATH" trailofbits/echidna:latest echidna "$@"
+          docker run --rm -v "$REPO_ROOT":/src -w "/src/$REL_PATH" echidna-solc echidna "$@"
           EOF
 
           sudo mv /tmp/echidna /usr/local/bin/echidna
