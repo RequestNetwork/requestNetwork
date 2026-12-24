@@ -28,6 +28,12 @@ permissions:
   pull-requests: write
   issues: write
 
+env:
+  # Pinned: the image installs the newest solc on first use, so a new solc release can break the build.
+  # Keep SOLC_VERSION in sync with packages/smart-contracts/hardhat.config.ts.
+  ECHIDNA_IMAGE: trailofbits/echidna:v2.4.0@sha256:ed876724eff8fd10c3d5c53d331768e8259f85612a5f07d38307c40e606bbadc
+  SOLC_VERSION: '0.8.9'
+
 jobs:
   echidna-fuzzing:
     name: Echidna Property-Based Fuzzing
@@ -67,8 +73,13 @@ jobs:
 
       - name: Setup Echidna
         run: |
-          # Pull Echidna Docker image
-          docker pull trailofbits/echidna:latest
+          # Add the solc version used by the contracts to the Echidna image
+          docker build --tag echidna-solc - << EOF
+          FROM $ECHIDNA_IMAGE
+          RUN solc-select install $SOLC_VERSION
+          ENV SOLC_VERSION=$SOLC_VERSION
+          EOF
+          docker run --rm echidna-solc solc --version | grep -F "Version: $SOLC_VERSION+"
 
           # Create a wrapper script to run echidna via docker
           # Mount the entire monorepo to ensure node_modules is accessible
@@ -84,7 +95,7 @@ jobs:
           REL_PATH="${PWD#$REPO_ROOT/}"
 
           # Run echidna with repo root mounted
-          docker run --rm -v "$REPO_ROOT":/src -w "/src/$REL_PATH" trailofbits/echidna:latest echidna "$@"
+          docker run --rm -v "$REPO_ROOT":/src -w "/src/$REL_PATH" echidna-solc echidna "$@"
           EOF
 
           sudo mv /tmp/echidna /usr/local/bin/echidna
@@ -162,15 +173,17 @@ jobs:
         if: always()
         id: parse
         working-directory: packages/smart-contracts
+        env:
+          ECHIDNA_OUTCOME: ${{ steps.echidna.outcome }}
         run: |
-          # Count passed and failed properties
-          # Note: Echidna 2.x outputs "passing" not "passed"
-          PASSED=$(grep -c "echidna.*: passing" reports/security/echidna-report.txt 2>/dev/null || echo "0")
-          FAILED=$(grep -c "echidna.*: failed" reports/security/echidna-report.txt 2>/dev/null || echo "0")
+          REPORT=reports/security/echidna-report.txt
 
-          # Ensure variables are single line and numeric
-          PASSED=${PASSED##*$'\n'}
-          FAILED=${FAILED##*$'\n'}
+          # Count passed and failed properties (grep exits 1 when the count is 0)
+          # Note: Echidna 2.x outputs "passing" not "passed"
+          PASSED=$(grep -c "echidna.*: passing" "$REPORT" 2>/dev/null || true)
+          FAILED=$(grep -c "echidna.*: failed" "$REPORT" 2>/dev/null || true)
+          PASSED=${PASSED:-0}
+          FAILED=${FAILED:-0}
 
           TOTAL=$((PASSED + FAILED))
 
@@ -178,9 +191,21 @@ jobs:
           echo "FAILED=$FAILED" >> $GITHUB_OUTPUT
           echo "TOTAL=$TOTAL" >> $GITHUB_OUTPUT
 
+          # Only report violations when a property failed. Anything else that is not a
+          # clean run (compilation error, crash, no property tested) is an error.
+          if [ "$FAILED" -gt 0 ]; then
+            RESULT=violations
+          elif [ "$ECHIDNA_OUTCOME" = "success" ] && [ "$PASSED" -gt 0 ]; then
+            RESULT=passed
+          else
+            RESULT=error
+          fi
+          echo "RESULT=$RESULT" >> $GITHUB_OUTPUT
+          echo "Echidna result: **$RESULT** ($PASSED passed, $FAILED failed)" >> $GITHUB_STEP_SUMMARY
+
           # Extract any counterexamples
           if [ "$FAILED" -gt 0 ]; then
-            grep -A 10 "failed" reports/security/echidna-report.txt > reports/security/counterexamples.txt 2>/dev/null || true
+            grep -A 10 "failed" "$REPORT" > reports/security/counterexamples.txt 2>/dev/null || true
           fi
 
       - name: Upload Echidna reports
@@ -194,7 +219,8 @@ jobs:
           retention-days: 90
 
       - name: Comment on PR
-        if: github.event_name == 'pull_request' && always()
+        # The token is read-only on pull requests from forks, so commenting would fail
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PASSED: ${{ steps.parse.outputs.PASSED }}
@@ -202,7 +228,7 @@ jobs:
           TOTAL: ${{ steps.parse.outputs.TOTAL }}
           MODE: ${{ steps.mode.outputs.MODE }}
           TEST_LIMIT: ${{ steps.mode.outputs.TEST_LIMIT }}
-          STATUS: ${{ steps.echidna.outcome }}
+          RESULT: ${{ steps.parse.outputs.RESULT }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -211,15 +237,19 @@ jobs:
             const total = process.env.TOTAL;
             const mode = process.env.MODE;
             const testLimit = process.env.TEST_LIMIT;
-            const status = process.env.STATUS;
+            const result = process.env.RESULT;
 
-            const statusEmoji = status === 'success' ? '✅' : '❌';
+            const statusEmoji = result === 'passed' ? '✅' : '❌';
+            const statusText = {
+              passed: 'All Properties Passed',
+              violations: 'Property Violations Found',
+            }[result] || 'Echidna Did Not Complete (see the workflow logs)';
             const passRate = total > 0 ? ((passed / total) * 100).toFixed(1) : '0';
 
             let body = `## ${statusEmoji} Echidna Fuzzing Results
 
             **Mode:** ${mode} (${testLimit} test sequences)
-            **Status:** ${status === 'success' ? 'All Properties Passed' : 'Property Violations Found'}
+            **Status:** ${statusText}
 
             ### Property Test Results
 
@@ -272,49 +302,93 @@ jobs:
               body: body
             });
 
-      - name: Create issue for nightly failures
-        if: github.event_name == 'schedule' && steps.echidna.outcome == 'failure'
+      - name: Report nightly failures
+        if: always() && github.event_name == 'schedule' && steps.parse.outputs.RESULT != 'passed'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PASSED: ${{ steps.parse.outputs.PASSED }}
           FAILED: ${{ steps.parse.outputs.FAILED }}
+          RESULT: ${{ steps.parse.outputs.RESULT }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const passed = process.env.PASSED;
-            const failed = process.env.FAILED;
+            const { PASSED: passed, FAILED: failed, RESULT: result } = process.env;
+            const violations = result === 'violations';
+            const runUrl = `${context.payload.repository.html_url}/actions/runs/${context.runId}`;
 
-            github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `🔴 Echidna Nightly Fuzzing Failed - ${new Date().toISOString().split('T')[0]}`,
-              body: `## Echidna Nightly Fuzzing Campaign Failed
+            const title = violations
+              ? '🔴 Echidna Nightly Fuzzing: property violations'
+              : '⚠️ Echidna Nightly Fuzzing: run did not complete';
 
-            **Date:** ${new Date().toISOString()}
+            const details = violations
+              ? `The thorough nightly fuzzing campaign found property violations.
+
+            **Action Items:**
+            1. Review the [workflow run](${runUrl})
+            2. Download artifacts to examine counterexamples
+            3. Investigate and fix violations
+            4. Re-run fuzzing to verify fix`
+              : `Echidna stopped before completing the campaign, so the properties were not checked.
+            This is a tooling failure, not a property violation.
+
+            **Action Items:**
+            1. Read the error in the [workflow run](${runUrl})
+            2. Fix the workflow or the compilation error
+            3. Re-run fuzzing`;
+
+            const body = `**Date:** ${new Date().toISOString()}
             **Branch:** ${context.ref}
             **Commit:** ${context.sha}
 
             ### Results
-            - ✅ Passed: ${passed}
-            - ❌ Failed: ${failed}
+            - ✅ Passed: ${passed || 0}
+            - ❌ Failed: ${failed || 0}
 
             ### Details
-            The thorough nightly fuzzing campaign found property violations.
+            ${details}
 
-            **Action Items:**
-            1. Review the [workflow run](${context.payload.repository.html_url}/actions/runs/${context.runId})
-            2. Download artifacts to examine counterexamples
-            3. Investigate and fix violations
-            4. Re-run fuzzing to verify fix
+            /cc @RequestNetwork/security-team`;
 
-            /cc @RequestNetwork/security-team`,
-              labels: ['security', 'fuzzing', 'high-priority']
+            // Keep one open issue per kind of failure instead of opening one every night
+            const { owner, repo } = context.repo;
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'open',
+              labels: 'fuzzing',
+              per_page: 100,
             });
+            const existing = openIssues.find((issue) => issue.title === title);
 
-      - name: Fail on property violations
-        if: steps.parse.outputs.FAILED != '0' && steps.parse.outputs.FAILED != ''
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner,
+                repo,
+                title,
+                body,
+                labels: violations ? ['security', 'fuzzing', 'high-priority'] : ['fuzzing'],
+              });
+            }
+
+      - name: Fail unless all properties passed
+        if: always() && steps.parse.outputs.RESULT != 'passed'
+        env:
+          PASSED: ${{ steps.parse.outputs.PASSED }}
+          FAILED: ${{ steps.parse.outputs.FAILED }}
+          RESULT: ${{ steps.parse.outputs.RESULT }}
         run: |
-          echo "::error::Echidna found property violations. Check the reports for counterexamples."
-          echo "::error::Failed properties: ${{ steps.parse.outputs.FAILED }}"
-          echo "::error::Passed properties: ${{ steps.parse.outputs.PASSED }}"
+          if [ "$RESULT" = "violations" ]; then
+            echo "::error::Echidna found property violations. Check the reports for counterexamples."
+          else
+            echo "::error::Echidna did not complete and reported no property violation. Check the logs of the previous steps."
+          fi
+          echo "::error::Failed properties: ${FAILED:-0}"
+          echo "::error::Passed properties: ${PASSED:-0}"
           exit 1
