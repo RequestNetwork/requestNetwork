@@ -110,6 +110,15 @@ describe('swap-any-to-erc20', () => {
       ).rejects.toThrowError('Conversion Settings are required');
     });
 
+    it('should throw an error if the conversion settings have no currency', async () => {
+      await expect(
+        swapToPayAnyToErc20Request(validRequest, wallet, {
+          conversion: { currencyManager },
+          swap: validSwapSettings,
+        }),
+      ).rejects.toThrowError('Currency is required in conversion settings');
+    });
+
     it('should throw an error if the payment network is wrong', async () => {
       const request = deepCopy(validRequest);
       delete request.extensions[ExtensionTypes.PAYMENT_NETWORK_ID.ANY_TO_ERC20_PROXY];
