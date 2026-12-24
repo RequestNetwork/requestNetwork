@@ -404,6 +404,18 @@ describe('batch-proxy', () => {
       });
     });
 
+    describe('prepareBatchConversionPaymentTransaction', () => {
+      it('should not need a currency in the conversion settings', () => {
+        const optionsWithoutCurrency: IRequestPaymentOptions = {
+          conversion: { currencyManager },
+          skipFeeUSDLimit: true,
+        };
+        expect(
+          prepareBatchConversionPaymentTransaction(enrichedRequests, optionsWithoutCurrency),
+        ).toEqual(prepareBatchConversionPaymentTransaction(enrichedRequests, options));
+      });
+    });
+
     describe('payment', () => {
       it('should consider override parameters', async () => {
         const spy = jest.fn();

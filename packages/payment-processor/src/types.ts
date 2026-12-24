@@ -32,8 +32,11 @@ export interface ISwapSettings {
 }
 
 export interface IConversionSettings {
-  /** should be a valid currency type and accepted token value */
-  currency: RequestLogicTypes.ICurrency;
+  /**
+   * should be a valid currency type and accepted token value.
+   * Not needed for batch conversion payments, where each request has its own payment settings.
+   */
+  currency?: RequestLogicTypes.ICurrency;
   /** maximum number of tokens to be spent when the conversion is made */
   maxToSpend?: BigNumberish;
   /** a currency manager to access currencies property, like decimals */

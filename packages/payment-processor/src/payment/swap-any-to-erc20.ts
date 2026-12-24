@@ -86,8 +86,12 @@ export function encodeSwapToPayAnyToErc20Request(
   if (!swapSettings) {
     throw new Error(`Swap Settings are required`);
   }
+  const conversionCurrency = conversionSettings.currency;
+  if (!conversionCurrency) {
+    throw new Error(`Currency is required in conversion settings`);
+  }
   const currencyManager = conversionSettings.currencyManager || CurrencyManager.getDefault();
-  const network = conversionSettings.currency.network;
+  const network = conversionCurrency.network;
   if (!network) {
     throw new Error(`Currency in conversion settings must have a network`);
   }
@@ -97,9 +101,9 @@ export function encodeSwapToPayAnyToErc20Request(
   if (!requestCurrency) {
     throw new UnsupportedCurrencyError(request.currencyInfo);
   }
-  const paymentCurrency = currencyManager.fromStorageCurrency(conversionSettings.currency);
+  const paymentCurrency = currencyManager.fromStorageCurrency(conversionCurrency);
   if (!paymentCurrency) {
-    throw new UnsupportedCurrencyError(conversionSettings.currency);
+    throw new UnsupportedCurrencyError(conversionCurrency);
   }
 
   /** On Chain conversion preparation */
@@ -108,7 +112,7 @@ export function encodeSwapToPayAnyToErc20Request(
   if (
     !request.extensions[
       ExtensionTypes.PAYMENT_NETWORK_ID.ANY_TO_ERC20_PROXY
-    ].values.acceptedTokens.includes(conversionSettings.currency.value)
+    ].values.acceptedTokens.includes(conversionCurrency.value)
   ) {
     throw new Error(`The conversion currency is not an accepted token`);
   }
@@ -123,7 +127,7 @@ export function encodeSwapToPayAnyToErc20Request(
   validateConversionFeeProxyRequest(request, path);
 
   const signer = getSigner(signerOrProvider);
-  const paymentNetworkTokenAddress = conversionSettings.currency.value;
+  const paymentNetworkTokenAddress = conversionCurrency.value;
   const { paymentReference, paymentAddress, feeAddress, feeAmount } =
     getRequestPaymentValues(request);
 
